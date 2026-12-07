@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Accountant interview",
+    "subtitle": "Structured interview covering practical scenarios and professional judgment.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Insufficient",
+      "1": "Partial",
+      "2": "Satisfactory"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Satisfactory"
+      },
+      {
+        "min": 50,
+        "label": "Needs further discussion"
+      },
+      {
+        "min": 0,
+        "label": "Insufficient"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "accounting",
+      "title": "Accounting principles",
+      "description": "",
+      "questions": [
+        {
+          "id": "reconcile",
+          "label": "Reconciliation",
+          "text": "How would you investigate a difference in a bank reconciliation?",
+          "expectedAnswer": [
+            "Compare transactions and dates",
+            "Investigate missing or duplicate entries",
+            "Document and correct validated differences"
+          ]
+        },
+        {
+          "id": "accrual",
+          "label": "Accruals",
+          "text": "A service was received before year end but the invoice arrives later. How would you approach the close?",
+          "expectedAnswer": [
+            "Identify the period receiving the service",
+            "Estimate and record the appropriate accrual",
+            "Reconcile against the invoice when received"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "title": "Controls",
+      "description": "",
+      "questions": [
+        {
+          "id": "invoice",
+          "label": "Invoice review",
+          "text": "What would you verify before processing a supplier invoice?",
+          "expectedAnswer": [
+            "Check supplier and invoice details",
+            "Match supporting documents and approval",
+            "Check for duplicates and coding"
+          ]
+        },
+        {
+          "id": "discrepancy",
+          "label": "Discrepancy",
+          "text": "You notice an unusual entry just before closing. What do you do?",
+          "expectedAnswer": [
+            "Review the evidence and authorization",
+            "Discuss the entry with its owner",
+            "Document the outcome and correction if needed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "communication",
+      "title": "Communication",
+      "description": "",
+      "questions": [
+        {
+          "id": "deadline",
+          "label": "Competing deadlines",
+          "text": "How do you manage several urgent requests during month end?",
+          "expectedAnswer": [
+            "Assess deadlines and impact",
+            "Agree priorities with relevant colleagues",
+            "Communicate risks early"
+          ]
+        },
+        {
+          "id": "explain",
+          "label": "Explaining a variance",
+          "text": "How would you explain a budget variance to a non-finance manager?",
+          "expectedAnswer": [
+            "Describe the variance in plain language",
+            "Explain main drivers and uncertainty",
+            "Discuss implications and next steps"
+          ]
+        }
+      ]
+    }
+  ]
+}

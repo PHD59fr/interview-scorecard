@@ -1,0 +1,497 @@
+{
+  "meta": {
+    "title": "Entretien Ingénieur DevOps / SRE",
+    "subtitle": "Questionnaire d’évaluation adapté aux technologies et compétences du candidat",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Incorrect",
+      "1": "Partiel",
+      "2": "Correct"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "BON"
+      },
+      {
+        "min": 50,
+        "label": "Moyen / à creuser"
+      },
+      {
+        "min": 0,
+        "label": "Insuffisant"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "linux",
+      "title": "Linux / Système",
+      "description": "Administration Unix/Linux, diagnostic, hardening, exploitation",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Q1 - Diagnostic Linux",
+          "text": "Quelles sont les premières vérifications à faire sur un serveur Linux lent en production ?",
+          "expectedAnswer": [
+            "CPU, mémoire, swap, disque, réseau",
+            "Outils de diagnostic système",
+            "Analyse des logs",
+            "Approche méthodique"
+          ]
+        },
+        {
+          "id": "q2",
+          "label": "Q2 - Load average",
+          "text": "Quelle différence entre load average, CPU usage et iowait ?",
+          "expectedAnswer": [
+            "Load = charge globale / processus en attente ou exécutables",
+            "CPU usage = occupation CPU",
+            "iowait = attente E/S",
+            "Interprétation selon contexte"
+          ]
+        },
+        {
+          "id": "q3",
+          "label": "Q3 - Mémoire Linux",
+          "text": "Comment analyses-tu un problème de mémoire sur un serveur Linux ?",
+          "expectedAnswer": [
+            "free, vmstat, top/htop",
+            "RAM, cache, buffers, swap",
+            "OOM killer éventuel",
+            "Lien avec le process fautif"
+          ]
+        },
+        {
+          "id": "q4",
+          "label": "Q4 - Disque et filesystem",
+          "text": "Que vérifies-tu lorsqu’un serveur a des erreurs disque ou un espace saturé ?",
+          "expectedAnswer": [
+            "df, du, dmesg, logs",
+            "Capacité et inode",
+            "Erreurs filesystem ou matérielles",
+            "Nettoyage / remédiation"
+          ]
+        },
+        {
+          "id": "q5",
+          "label": "Q5 - Hardening Linux",
+          "text": "Quelles mesures minimales de sécurisation mets-tu sur un Linux exposé en production ?",
+          "expectedAnswer": [
+            "Patching",
+            "SSH durci",
+            "Services inutiles désactivés",
+            "Firewall, logs, moindre privilège"
+          ]
+        },
+        {
+          "id": "q6",
+          "label": "Q6 - Support N2/N3",
+          "text": "Comment gères-tu un incident complexe en tant que support N2/N3 ?",
+          "expectedAnswer": [
+            "Qualification et impact",
+            "Collecte logs/métriques",
+            "Diagnostic et contournement",
+            "Escalade et communication"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "containers",
+      "title": "Conteneurs / Orchestration",
+      "description": "Docker, Docker Swarm, Kubernetes, exploitation",
+      "questions": [
+        {
+          "id": "q7",
+          "label": "Q7 - Docker",
+          "text": "Quel est le rôle de Docker dans une plateforme moderne ?",
+          "expectedAnswer": [
+            "Conteneurisation applicative",
+            "Portabilité",
+            "Isolation",
+            "Support au déploiement"
+          ]
+        },
+        {
+          "id": "q8",
+          "label": "Q8 - Docker vs Swarm vs Kubernetes",
+          "text": "Quelle différence fais-tu entre Docker, Docker Swarm et Kubernetes ?",
+          "expectedAnswer": [
+            "Docker = runtime / conteneurisation",
+            "Swarm = orchestration simple",
+            "Kubernetes = orchestration avancée",
+            "Choix selon besoin et complexité"
+          ]
+        },
+        {
+          "id": "q9",
+          "label": "Q9 - Incident conteneur",
+          "text": "Quels problèmes rencontre-t-on fréquemment sur une plateforme Docker en production ?",
+          "expectedAnswer": [
+            "Crash container",
+            "Ressources insuffisantes",
+            "Problèmes réseau",
+            "Configuration ou image défectueuse"
+          ]
+        },
+        {
+          "id": "q10",
+          "label": "Q10 - Kubernetes objets",
+          "text": "Quels objets Kubernetes utilises-tu le plus souvent et à quoi servent-ils ?",
+          "expectedAnswer": [
+            "Pod",
+            "Deployment",
+            "Service",
+            "ConfigMap / Secret / Ingress / Namespace"
+          ]
+        },
+        {
+          "id": "q11",
+          "label": "Q11 - Pod en échec",
+          "text": "Un pod ne démarre pas ou boucle en CrashLoopBackOff. Que fais-tu ?",
+          "expectedAnswer": [
+            "describe et logs",
+            "Events Kubernetes",
+            "Vérification config, image, secrets, probes",
+            "Contrôle ressources / scheduling"
+          ]
+        },
+        {
+          "id": "q12",
+          "label": "Q12 - RBAC",
+          "text": "À quoi sert le RBAC dans Kubernetes ?",
+          "expectedAnswer": [
+            "Gestion des droits",
+            "Moindre privilège",
+            "Séparation des accès",
+            "Sécurisation du cluster"
+          ]
+        },
+        {
+          "id": "q13",
+          "label": "Q13 - Exploitation cluster",
+          "text": "Quelles vérifications fais-tu avant une mise à jour d’un cluster Kubernetes ?",
+          "expectedAnswer": [
+            "Compatibilité versions",
+            "Sauvegarde / rollback",
+            "État cluster et workloads",
+            "Planification du changement"
+          ]
+        },
+        {
+          "id": "q14",
+          "label": "Q14 - KaaS / CaaS",
+          "text": "Quels enjeux d’exploitation vois-tu sur une offre KaaS ou CaaS mutualisée ?",
+          "expectedAnswer": [
+            "Isolation clients",
+            "Disponibilité",
+            "Sécurité",
+            "Standardisation et support"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "automation",
+      "title": "Automatisation / Scripting",
+      "description": "Ansible, Python, Bash, automatisation opérationnelle",
+      "questions": [
+        {
+          "id": "q15",
+          "label": "Q15 - Ansible structure",
+          "text": "Comment structures-tu un projet Ansible propre ?",
+          "expectedAnswer": [
+            "Playbooks",
+            "Roles",
+            "Inventory",
+            "Variables par environnement"
+          ]
+        },
+        {
+          "id": "q16",
+          "label": "Q16 - Idempotence",
+          "text": "Pourquoi l’idempotence est-elle importante avec Ansible ?",
+          "expectedAnswer": [
+            "Résultat stable",
+            "Réduction des effets de bord",
+            "Automatisation fiable",
+            "Rejouabilité"
+          ]
+        },
+        {
+          "id": "q17",
+          "label": "Q17 - Cas d’usage Ansible",
+          "text": "Quelles tâches d’infrastructure automatiserais-tu avec Ansible ?",
+          "expectedAnswer": [
+            "Déploiement",
+            "Configuration système",
+            "Mises à jour",
+            "Contrôles récurrents"
+          ]
+        },
+        {
+          "id": "q18",
+          "label": "Q18 - Bash ou Python",
+          "text": "Quand utiliser Bash, et quand préférer Python ?",
+          "expectedAnswer": [
+            "Bash pour tâches shell simples",
+            "Python pour logique complexe",
+            "Maintenabilité",
+            "Choix selon contexte"
+          ]
+        },
+        {
+          "id": "q19",
+          "label": "Q19 - Script d’exploitation",
+          "text": "Que doit contenir un bon script d’exploitation pour être fiable en production ?",
+          "expectedAnswer": [
+            "Gestion des erreurs",
+            "Logs / sorties claires",
+            "Paramétrage",
+            "Lisibilité et robustesse"
+          ]
+        },
+        {
+          "id": "q20",
+          "label": "Q20 - Automatisation run",
+          "text": "Donne des exemples de tâches de run que tu automatiserais en priorité.",
+          "expectedAnswer": [
+            "Healthchecks",
+            "Déploiements",
+            "Collecte d’informations",
+            "Reporting / nettoyage / remédiation simple"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cicd",
+      "title": "CI/CD / Git",
+      "description": "Pipelines, Git, GitLab, industrialisation",
+      "questions": [
+        {
+          "id": "q21",
+          "label": "Q21 - Pipeline CI/CD",
+          "text": "Quels sont les composants essentiels d’un pipeline CI/CD fiable ?",
+          "expectedAnswer": [
+            "Build / validation",
+            "Tests",
+            "Déploiement",
+            "Rollback / traçabilité"
+          ]
+        },
+        {
+          "id": "q22",
+          "label": "Q22 - Déploiement sécurisé",
+          "text": "Comment sécuriser un déploiement sur une plateforme de production ?",
+          "expectedAnswer": [
+            "Validation avant prod",
+            "Contrôles automatiques",
+            "Rollback",
+            "Gestion du risque"
+          ]
+        },
+        {
+          "id": "q23",
+          "label": "Q23 - Git workflow",
+          "text": "Comment organises-tu un workflow Git propre pour des projets d’infra ?",
+          "expectedAnswer": [
+            "Branches claires",
+            "Merge requests",
+            "Revue de code",
+            "Historique traçable"
+          ]
+        },
+        {
+          "id": "q24",
+          "label": "Q24 - GitLab",
+          "text": "Quel usage fais-tu de GitLab dans des projets de conteneurisation ou d’automatisation ?",
+          "expectedAnswer": [
+            "Gestion dépôt",
+            "CI/CD",
+            "Revue de code",
+            "Traçabilité projet"
+          ]
+        },
+        {
+          "id": "q25",
+          "label": "Q25 - Secrets et configuration",
+          "text": "Comment sépares-tu code, configuration et secrets dans un projet DevOps ?",
+          "expectedAnswer": [
+            "Séparation claire",
+            "Variables / fichiers dédiés",
+            "Pas de secret en dur",
+            "Gestion sécurisée"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "monitoring",
+      "title": "Supervision / Observabilité",
+      "description": "Grafana, monitoring infra, alerting",
+      "questions": [
+        {
+          "id": "q26",
+          "label": "Q26 - Grafana dashboards",
+          "text": "Quels dashboards Grafana mets-tu en place pour superviser une plateforme de conteneurs ?",
+          "expectedAnswer": [
+            "CPU, RAM, disque, réseau",
+            "Santé des nœuds",
+            "Santé pods / conteneurs",
+            "Disponibilité services"
+          ]
+        },
+        {
+          "id": "q27",
+          "label": "Q27 - Alerting",
+          "text": "Comment construis-tu des alertes utiles sans générer trop de bruit ?",
+          "expectedAnswer": [
+            "Seuils pertinents",
+            "Faux positifs réduits",
+            "Criticité",
+            "Alertes actionnables"
+          ]
+        },
+        {
+          "id": "q28",
+          "label": "Q28 - Monitoring cluster",
+          "text": "Quels signaux te permettent de voir rapidement qu’un cluster Kubernetes se dégrade ?",
+          "expectedAnswer": [
+            "Nœuds NotReady",
+            "Pods en erreur",
+            "Hausse latence / saturation",
+            "Alertes capacité / disponibilité"
+          ]
+        },
+        {
+          "id": "q29",
+          "label": "Q29 - Reporting",
+          "text": "Qu’attends-tu d’un dashboard destiné à une équipe d’exploitation ?",
+          "expectedAnswer": [
+            "Lisibilité",
+            "Indicateurs actionnables",
+            "Vue synthétique puis détail",
+            "Aide au diagnostic"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "title": "Run / Incident / Fiabilité",
+      "description": "Exploitation, incidents, maintenance, support client",
+      "questions": [
+        {
+          "id": "q30",
+          "label": "Q30 - Incident critique",
+          "text": "Quelles sont tes premières actions lors d’une alerte critique de production ?",
+          "expectedAnswer": [
+            "Qualifier l’incident",
+            "Mesurer l’impact",
+            "Collecter les éléments",
+            "Stabiliser / communiquer"
+          ]
+        },
+        {
+          "id": "q31",
+          "label": "Q31 - Priorisation",
+          "text": "Comment priorises-tu entre incident client, tâche planifiée, maintenance et nouvelle demande ?",
+          "expectedAnswer": [
+            "Impact métier",
+            "Urgence / SLA",
+            "Arbitrage équipe",
+            "Replanification claire"
+          ]
+        },
+        {
+          "id": "q32",
+          "label": "Q32 - Changement en production",
+          "text": "Comment prépares-tu un changement technique en production pour réduire le risque ?",
+          "expectedAnswer": [
+            "Pré-checks",
+            "Plan de déploiement",
+            "Rollback",
+            "Communication / suivi"
+          ]
+        },
+        {
+          "id": "q33",
+          "label": "Q33 - Post-mortem",
+          "text": "Que doit contenir un bon retour d’expérience après incident ?",
+          "expectedAnswer": [
+            "Cause",
+            "Impact",
+            "Chronologie",
+            "Actions correctives"
+          ]
+        },
+        {
+          "id": "q34",
+          "label": "Q34 - Support client",
+          "text": "Comment expliques-tu un incident technique à un client ou à une équipe non experte ?",
+          "expectedAnswer": [
+            "Clarté",
+            "Vocabulaire adapté",
+            "Impact expliqué",
+            "Plan d’action communiqué"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Projet / Méthodologie / PoC",
+      "description": "Agile, collaboration, validation technique",
+      "questions": [
+        {
+          "id": "q35",
+          "label": "Q35 - Agile",
+          "text": "Comment travailles-tu dans une équipe Agile quand il y a du run et du build en parallèle ?",
+          "expectedAnswer": [
+            "Priorisation",
+            "Coordination équipe",
+            "Visibilité backlog",
+            "Équilibre entre incidents et projets"
+          ]
+        },
+        {
+          "id": "q36",
+          "label": "Q36 - PoC Kubernetes",
+          "text": "Qu’est-ce que tu cherches à valider dans un PoC Kubernetes avant industrialisation ?",
+          "expectedAnswer": [
+            "Faisabilité",
+            "Performance / stabilité",
+            "Exploitabilité",
+            "Capacité à passer en production"
+          ]
+        },
+        {
+          "id": "q37",
+          "label": "Q37 - Raspberry Pi / labo",
+          "text": "Quel intérêt vois-tu à utiliser un environnement de labo ou des Raspberry Pi pour valider une architecture ?",
+          "expectedAnswer": [
+            "Prototype à coût réduit",
+            "Validation technique",
+            "Apprentissage / expérimentation",
+            "Limites à connaître"
+          ]
+        },
+        {
+          "id": "q38",
+          "label": "Q38 - Vision globale DevOps/SRE",
+          "text": "Pour toi, quelle est la différence entre une posture DevOps et une posture SRE ?",
+          "expectedAnswer": [
+            "DevOps = culture / collaboration / automation",
+            "SRE = fiabilité / exploitation / objectifs de service",
+            "Complémentarité",
+            "Orientation prod"
+          ]
+        }
+      ]
+    }
+  ]
+}

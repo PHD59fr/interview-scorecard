@@ -1,0 +1,10 @@
+{
+  "name": "interview-scorecard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-based interview questionnaire, scoring and recap export",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

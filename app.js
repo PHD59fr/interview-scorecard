@@ -1,11 +1,14 @@
 const STORAGE_KEYS = {
   config: 'app.interview.config',
   filename: 'app.interview.filename',
-  answers: 'app.interview.answers'
+  answers: 'app.interview.answers',
+  preferences: 'app.interview.preferences'
 };
 
 const MAX_SCORE_LIMIT = 10;
 const DEFAULT_MAX_SCORE = 2;
+const DEFAULT_PREFERENCES = { theme: 'dark', dateFormat: 'DD-MM-YYYY' };
+let preferences = DEFAULT_PREFERENCES;
 
 /* Pinned version, loaded on demand from jsDelivr. The scorecard works
    identically without it: if the CDN is unreachable the chart card simply
@@ -24,7 +27,9 @@ const DEFAULT_LEVELS = [
 let editorState = null;
 let currentQuestionnaireFileName = '';
 let interviewState = null;
-let interviewDirty = true;
+/* Starts clean: on a first visit we keep the "Waiting" card instead of
+   replacing it with an empty scorecard. Loading or editing sets it to true. */
+let interviewDirty = false;
 let saveTimer = null;
 let idCounter = 0;
 
@@ -70,13 +75,17 @@ function withAlpha(color, alpha) {
   return 'rgba(' + ((value >> 16) & 255) + ', ' + ((value >> 8) & 255) + ', ' + (value & 255) + ', ' + alpha + ')';
 }
 
-/* Radar axis labels have no room to wrap, so long domain titles are trimmed
-   and the full name stays available in the tooltip. */
-function shortenLabel(value, maxLength) {
-  const limit = Number(maxLength) || 22;
+function wrapRadarLabel(value, limit) {
   const text = toText(value).trim();
   if (text.length <= limit) return text;
-  return text.slice(0, limit - 1).trimEnd() + '…';
+
+  const lastSpace = text.lastIndexOf(' ', limit);
+  const split = lastSpace > 0 ? lastSpace : limit;
+  const secondLine = text.slice(split).trimStart();
+  return [
+    text.slice(0, split),
+    secondLine.length <= limit ? secondLine : secondLine.slice(0, limit - 1).trimEnd() + '…'
+  ];
 }
 
 /* Single source of truth for colours: read them back from the CSS variables
@@ -92,7 +101,9 @@ function themeColors() {
     accent: read('--accent', '#38bdf8'),
     muted: read('--muted', '#94a3b8'),
     text: read('--text', '#e5e7eb'),
-    grid: 'rgba(148, 163, 184, 0.18)'
+    panel: read('--panel', '#141e2d'),
+    grid: read('--chart-grid', 'rgba(148, 163, 184, 0.18)'),
+    neutral: read('--chart-neutral', '#64748b')
   };
 }
 
@@ -116,7 +127,7 @@ function destroyCharts() {
 /* ------------------------------------------------------------------ */
 
 function escapeHtml(value = '') {
-  return String(value)
+  return toText(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -139,6 +150,35 @@ function clampMaxScore(value) {
   const parsed = Math.round(Number(value));
   if (!Number.isFinite(parsed) || parsed < 1) return DEFAULT_MAX_SCORE;
   return Math.min(parsed, MAX_SCORE_LIMIT);
+}
+
+/* Default date in the interviewer's local timezone. toISOString() would return
+   the UTC date, which is yesterday or tomorrow around midnight in many zones. */
+function localIsoDate(date = new Date()) {
+  const value = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(value.getTime())) return '';
+  const pad = (number) => String(number).padStart(2, '0');
+  return value.getFullYear() + '-' + pad(value.getMonth() + 1) + '-' + pad(value.getDate());
+}
+
+function formatInterviewDate(iso, format) {
+  const date = toText(iso);
+  return format === 'DD-MM-YYYY' ? date.replace(/^(\d{4,})-(\d{2})-(\d{2})$/, '$3-$2-$1') : date;
+}
+
+function parseInterviewDate(value, format) {
+  const text = value.trim();
+  if (!text) return '';
+
+  const iso = format === 'DD-MM-YYYY' ? text.replace(/^(\d{2})-(\d{2})-(\d{4,})$/, '$3-$2-$1') : text;
+  if (!/^\d{4,}-\d{2}-\d{2}$/.test(iso)) return null;
+
+  const [year, month, day] = iso.split('-').map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return year > 0 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? iso
+    : null;
 }
 
 /* Levels are matched by threshold, not by position, so a questionnaire that
@@ -366,6 +406,61 @@ function writeStorage(key, value) {
   }
 }
 
+function setupPreferences() {
+  const button = document.getElementById('openPreferencesBtn');
+  const dialog = document.getElementById('preferencesDialog');
+  const themeInput = document.getElementById('themePreference');
+  const dateInput = document.getElementById('dateFormatPreference');
+  const status = document.getElementById('preferencesStatus');
+
+  try {
+    const saved = JSON.parse(readStorage(STORAGE_KEYS.preferences));
+    preferences = {
+      theme: saved?.theme === 'light' ? 'light' : DEFAULT_PREFERENCES.theme,
+      dateFormat: saved?.dateFormat === 'YYYY-MM-DD' ? 'YYYY-MM-DD' : DEFAULT_PREFERENCES.dateFormat
+    };
+  } catch {
+    preferences = DEFAULT_PREFERENCES;
+  }
+
+  themeInput.value = preferences.theme;
+  dateInput.value = preferences.dateFormat;
+  applyPreferences();
+  button.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('change', () => {
+    const { theme: previousTheme, dateFormat: previousFormat } = preferences;
+    preferences = { theme: themeInput.value, dateFormat: dateInput.value };
+    applyPreferences();
+    if (preferences.dateFormat !== previousFormat) refreshInterviewDateField();
+    if (preferences.theme !== previousTheme) {
+      document.getElementById('questionnaire')?.dispatchEvent(new Event('themechange'));
+    }
+    const saved = writeStorage(STORAGE_KEYS.preferences, JSON.stringify(preferences));
+    status.textContent = saved ? '' : 'Browser storage is unavailable. These settings apply until you leave the page.';
+  });
+}
+
+function applyPreferences() {
+  document.documentElement.dataset.theme = preferences.theme;
+  document.documentElement.dataset.dateFormat = preferences.dateFormat;
+}
+
+function refreshInterviewDateField() {
+  const input = document.getElementById('interviewDateInput');
+  if (!input) return;
+  input.value = formatInterviewDate(interviewState.date, preferences.dateFormat);
+  input.placeholder = preferences.dateFormat;
+  setInterviewDateError(input, false);
+}
+
+function setInterviewDateError(input, invalid) {
+  if (invalid) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+  document.getElementById('interviewDateError').textContent = invalid
+    ? 'Enter a valid date in ' + preferences.dateFormat + ' format.'
+    : '';
+}
+
 function persistState() {
   if (!editorState) return;
   writeStorage(STORAGE_KEYS.config, JSON.stringify(editorState));
@@ -393,7 +488,7 @@ function emptyInterviewState() {
     answers: {},
     candidate: '',
     interviewer: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: localIsoDate(),
     csvDelimiter: ';'
   };
 }
@@ -412,7 +507,8 @@ function loadInterviewState() {
         : {},
       candidate: toText(parsed.candidate),
       interviewer: toText(parsed.interviewer),
-      date: toText(parsed.date) || base.date,
+      /* A date explicitly cleared by the interviewer stays cleared. */
+      date: typeof parsed.date === 'string' ? parsed.date : base.date,
       csvDelimiter: parsed.csvDelimiter === ',' ? ',' : ';'
     };
   } catch (e) {
@@ -443,8 +539,22 @@ function flushInterviewState() {
   saveInterviewState();
 }
 
-function discardAnswers() {
-  interviewState = emptyInterviewState();
+/* Rebuilding the scorecard clears recorded answers but must not wipe the
+   candidate / interviewer / date fields the recruiter just typed. Loading a
+   different questionnaire does start a fresh interview and clears them. */
+function discardAnswers(options = {}) {
+  const keepMeta = Boolean(options && options.keepMeta);
+  const previous = interviewState || emptyInterviewState();
+  const next = emptyInterviewState();
+
+  if (keepMeta) {
+    next.candidate = previous.candidate;
+    next.interviewer = previous.interviewer;
+    next.date = typeof previous.date === 'string' ? previous.date : next.date;
+    next.csvDelimiter = previous.csvDelimiter === ',' ? ',' : ';';
+  }
+
+  interviewState = next;
   saveInterviewState();
 }
 
@@ -502,7 +612,10 @@ function setLoadStatus(message, isError = false) {
 function setEditorStatus(message, isError = false) {
   const statusBox = document.getElementById('editorStatus');
   if (!statusBox) return;
-  statusBox.textContent = message;
+  const nextMessage = message || '';
+  /* The editor saves on every keystroke. Rewriting the same announcement
+     would make an aria-live status region noisy for screen-reader users. */
+  if (statusBox.textContent !== nextMessage) statusBox.textContent = nextMessage;
   statusBox.style.borderColor = isError ? 'var(--bad)' : 'var(--border)';
 }
 
@@ -522,6 +635,54 @@ function makeUniqueId(prefix) {
   } while (used.has(candidate));
 
   return candidate;
+}
+
+function uniqueEditorId(used, rawValue, fallback) {
+  const base = sanitizeId(rawValue) || fallback;
+  let candidate = base;
+  let suffix = 2;
+
+  while (used.has(candidate)) {
+    candidate = base + '-' + suffix;
+    suffix += 1;
+  }
+
+  used.add(candidate);
+  return candidate;
+}
+
+/* The editor can receive ids typed by hand. They must follow the same rules as
+   ids coming from a file: no whitespace, no duplicates, and a stable key for
+   recorded answers. Called on blur and before exporting, never on each
+   keystroke (which would fight the user while they type). */
+function normalizeEditorIds() {
+  if (!editorState || !Array.isArray(editorState.sections)) return false;
+
+  const used = new Set();
+  let changed = false;
+
+  editorState.sections.forEach((section, sIndex) => {
+    const nextSectionId = uniqueEditorId(used, section.id, 'section-' + (sIndex + 1));
+    if (nextSectionId !== section.id) {
+      section.id = nextSectionId;
+      changed = true;
+    }
+
+    if (!Array.isArray(section.questions)) {
+      section.questions = [];
+      changed = true;
+    }
+
+    section.questions.forEach((question, qIndex) => {
+      const nextId = uniqueEditorId(used, question.id, 'q-' + section.id + '-' + (qIndex + 1));
+      if (nextId !== question.id) {
+        question.id = nextId;
+        changed = true;
+      }
+    });
+  });
+
+  return changed;
 }
 
 /* ------------------------------------------------------------------ */
@@ -611,9 +772,18 @@ function syncInterviewMetaFromForm() {
 
   if (candidateInput) interviewState.candidate = candidateInput.value.trim();
   if (interviewerInput) interviewState.interviewer = interviewerInput.value.trim();
-  if (dateInput && dateInput.value) interviewState.date = dateInput.value;
+  const date = dateInput ? parseInterviewDate(dateInput.value, preferences.dateFormat) : interviewState.date;
+  if (date !== null) {
+    interviewState.date = date;
+    if (dateInput) {
+      const picker = document.getElementById('interviewDatePicker');
+      if (picker.value !== date) picker.value = date;
+      setInterviewDateError(dateInput, false);
+    }
+  }
 
   scheduleSaveInterviewState();
+  return date !== null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -649,7 +819,7 @@ function groupResponsesBySection(sections, responses, maxScore, levels) {
   });
 }
 
-function toCsv(result, requestedDelimiter) {
+function toCsv(result, requestedDelimiter, dateFormat = 'YYYY-MM-DD') {
   const delimiter = requestedDelimiter === ',' ? ',' : ';';
   const rows = [];
 
@@ -657,7 +827,7 @@ function toCsv(result, requestedDelimiter) {
   rows.push(['Subtitle', result.meta.subtitle]);
   rows.push(['Candidate', result.meta.candidate]);
   rows.push(['Interviewer', result.meta.interviewer]);
-  rows.push(['Interview date', result.meta.interviewDate]);
+  rows.push(['Interview date', formatInterviewDate(result.meta.interviewDate, dateFormat)]);
   rows.push(['Max score per question', result.meta.maxScorePerQuestion]);
   rows.push(['Exported at', result.meta.exportedAt]);
   rows.push([]);
@@ -779,22 +949,48 @@ function buildInterviewUI(config) {
   pruneAnswers(questionnaire);
 
   app.innerHTML = `
-    <header class="hero">
+    <header class="questionnaire-heading">
       <h2 class="questionnaire-title">${escapeHtml(questionnaire.meta.title)}</h2>
-      <p>${escapeHtml(questionnaire.meta.subtitle)}</p>
+      ${questionnaire.meta.subtitle ? `<p>${escapeHtml(questionnaire.meta.subtitle)}</p>` : ''}
+      <div class="recap-meta">
+        <div class="form-row">
+          <label for="candidateInput">Candidate</label>
+          <input type="text" id="candidateInput" value="${escapeHtml(interviewState.candidate)}" placeholder="Candidate name" />
+        </div>
+        <div class="form-row">
+          <label for="interviewerInput">Interviewer</label>
+          <input type="text" id="interviewerInput" value="${escapeHtml(interviewState.interviewer)}" placeholder="Interviewer name" />
+        </div>
+        <div class="form-row">
+          <label for="interviewDateInput">Interview date</label>
+          <div class="interview-date-control">
+            <input type="text" id="interviewDateInput" autocomplete="off" spellcheck="false" aria-describedby="interviewDateError" />
+            <label class="interview-date-calendar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/>
+              </svg>
+              <input type="date" id="interviewDatePicker" aria-label="Choose interview date from calendar" value="${escapeHtml(interviewState.date)}" />
+            </label>
+          </div>
+          <small class="interview-date-error" id="interviewDateError" role="status"></small>
+        </div>
+      </div>
     </header>
     <div class="layout">
       <aside class="summary">
         <div class="card">
-          <h2>Summary</h2>
+          <h2>Interview progress</h2>
           <div class="kpis">
-            <div class="kpi"><span>Score</span><strong id="totalScore">0 / ${totalMax}</strong></div>
-            <div class="kpi"><span>Completed</span><strong id="answeredCount">0 / ${totalQuestions}</strong></div>
+            <div class="kpi"><span>Score</span><strong id="totalScore" aria-live="polite">0 / ${totalMax}</strong></div>
+            <div class="kpi"><span>Completed</span><strong id="answeredCount" aria-live="polite">0 / ${totalQuestions}</strong></div>
           </div>
+          <progress id="interviewProgress" max="${totalQuestions || 1}" value="0" aria-label="Questions rated"></progress>
         </div>
         <div class="card">
           <h2>Levels by domain</h2>
-          <ul id="domainLevels" class="compact-list"></ul>
+          <ul id="domainLevels" class="domain-links">
+            ${questionnaire.sections.map((section, index) => `<li><a href="#interview-section-${index}"><strong>${escapeHtml(section.title)}</strong><small></small></a></li>`).join('')}
+          </ul>
         </div>
         <div class="card">
           <h2>Weak points</h2>
@@ -810,11 +1006,14 @@ function buildInterviewUI(config) {
       <div class="chart-grid chart-grid-no-radar" id="chartGrid">
         <div class="chart-verdict">
           <span class="chart-verdict-caption">Overall level</span>
-          <strong class="chart-verdict-rate" id="ratio">0%</strong>
-          <span class="chart-verdict-level" id="globalLevel">Pending</span>
+          <strong class="chart-verdict-rate" id="ratio" aria-live="polite">0%</strong>
+          <span class="chart-verdict-level" id="globalLevel" aria-live="polite">Pending</span>
         </div>
-        <div class="chart-box chart-box-radar" hidden>
-          <canvas id="domainChart" role="img" aria-label="Score percentage by domain"></canvas>
+        <div class="chart-radar" hidden>
+          <div class="chart-box">
+            <canvas id="domainChart" role="img" aria-label="Score percentage by domain"></canvas>
+          </div>
+          <ol class="chart-domain-key" aria-label="Radar axis labels"></ol>
         </div>
         <div class="chart-box chart-box-ring" hidden>
           <canvas id="distributionChart" role="img" aria-label="Answer breakdown by grade"></canvas>
@@ -822,13 +1021,10 @@ function buildInterviewUI(config) {
       </div>
     </section>
     <section class="card recap-card">
-      <div class="toolbar" style="justify-content: space-between;">
-        <div>
-          <h2 style="margin:0;">HR Summary</h2>
-          <div class="helper">Export as CSV for easy sharing with HR / manager.</div>
-        </div>
-        <div class="toolbar" style="margin:0;">
-          <button id="exportPdfBtn" type="button">Preview</button>
+      <div class="recap-heading">
+        <h2 id="recapTitle">HR summary</h2>
+        <div class="toolbar">
+          <button id="exportPdfBtn" type="button">Print / PDF</button>
           <button id="exportResultBtn" type="button">Export CSV summary</button>
         </div>
       </div>
@@ -843,21 +1039,7 @@ function buildInterviewUI(config) {
           <button class="dialog-cancel" value="cancel">Cancel</button>
         </form>
       </dialog>
-      <div class="recap-meta">
-        <div class="form-row">
-          <label for="candidateInput">Candidate</label>
-          <input type="text" id="candidateInput" value="${escapeHtml(interviewState.candidate)}" placeholder="Candidate name" />
-        </div>
-        <div class="form-row">
-          <label for="interviewerInput">Interviewer</label>
-          <input type="text" id="interviewerInput" value="${escapeHtml(interviewState.interviewer)}" placeholder="Interviewer name" />
-        </div>
-        <div class="form-row">
-          <label for="interviewDateInput">Interview date</label>
-          <input type="date" id="interviewDateInput" value="${escapeHtml(interviewState.date)}" />
-        </div>
-      </div>
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" aria-labelledby="recapTitle" tabindex="0">
         <table class="recap-table">
           <thead>
             <tr>
@@ -880,10 +1062,16 @@ function buildInterviewUI(config) {
     const sectionEl = document.createElement('section');
     sectionEl.className = 'card section-card';
     sectionEl.dataset.sectionId = section.id;
+    sectionEl.id = 'interview-section-' + sIndex;
+    sectionEl.tabIndex = -1;
     sectionEl.innerHTML = `
-      <h2>${escapeHtml(section.title)}</h2>
-      <p class="muted">${escapeHtml(section.description)}</p>
-      <div class="section-score" data-section-score>0 / ${section.questions.length * maxScore} (0%)</div>
+      <header class="section-header">
+        <div>
+          <h2>${escapeHtml(section.title)}</h2>
+          ${section.description ? `<p class="muted">${escapeHtml(section.description)}</p>` : ''}
+        </div>
+        <div class="section-score" data-section-score>0 / ${section.questions.length * maxScore} (0%)</div>
+      </header>
     `;
 
     section.questions.forEach((question, qIndex) => {
@@ -895,14 +1083,21 @@ function buildInterviewUI(config) {
       questionEl.dataset.text = question.text;
       questionEl.dataset.domain = section.title;
       questionEl.innerHTML = `
-        <h3>${escapeHtml(question.label)}</h3>
-        <p>${escapeHtml(question.text)}</p>
-        <div class="rating">${renderRatingInputs(maxScore, labels, 'q-' + sIndex + '-' + qIndex)}</div>
-        <textarea placeholder="Observed answer / recruiter notes"></textarea>
-        <details>
+        <header class="question-prompt">
+          <h3>${escapeHtml(question.label)}</h3>
+          <p>${escapeHtml(question.text)}</p>
+        </header>
+        ${question.expectedAnswer.length ? `<details>
           <summary>Expected answer</summary>
           <ul>${question.expectedAnswer.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-        </details>
+        </details>` : ''}
+        <div class="question-assessment">
+          <span class="assessment-label">Rating</span>
+        <div class="rating" role="radiogroup" aria-label="Score for ${escapeHtml(question.label || 'this question')}">${renderRatingInputs(maxScore, labels, 'q-' + sIndex + '-' + qIndex)}</div>
+          <label class="note-field"><span class="assessment-label">Interview notes</span>
+            <textarea aria-label="Observed answer / recruiter notes for ${escapeHtml(question.label || 'this question')}" placeholder="Record the candidate’s answer or your observations"></textarea>
+          </label>
+        </div>
       `;
 
       applySavedAnswer(questionEl, maxScore);
@@ -982,12 +1177,17 @@ function buildInterviewUI(config) {
 
     /* Percentage per domain, one radar axis each. Below three axes a radar is
        degenerate, so it is dropped and the room goes to the ring. */
-    const radarBox = document.querySelector('#chartCard .chart-box-radar');
+    const radarBox = document.querySelector('#chartCard .chart-radar');
     const ringBox = document.querySelector('#chartCard .chart-box-ring');
-    const showRadar = result.byDomain.length >= 3;
+    const radarDomains = result.byDomain.filter((domain) => domain.max > 0);
+    const showRadar = radarDomains.length >= 3;
 
-    /* hidden only, never an inline display: the two would fight each other. */
-    if (radarBox) radarBox.hidden = !showRadar;
+    if (radarBox) {
+      radarBox.hidden = !showRadar;
+      radarBox.querySelector('.chart-domain-key').innerHTML = showRadar
+        ? radarDomains.map((domain) => '<li>' + escapeHtml(domain.domain) + '</li>').join('')
+        : '';
+    }
     if (ringBox) ringBox.hidden = false;
     grid.className = 'chart-grid' + (showRadar ? ' chart-grid-full' : ' chart-grid-no-radar');
 
@@ -997,36 +1197,47 @@ function buildInterviewUI(config) {
     }
 
     const radarData = {
-      labels: result.byDomain.map((domain) => shortenLabel(domain.domain)),
+      labels: radarDomains.map((domain) => domain.domain),
       datasets: [{
         label: 'Score %',
-        data: result.byDomain.map((domain) => domain.percent),
+        data: radarDomains.map((domain) => domain.percent),
         borderColor: colors.accent,
         backgroundColor: withAlpha(colors.accent, 0.18),
         borderWidth: 2,
-        pointBackgroundColor: result.byDomain.map((domain) => bands[levelBand(levels, domain.percent)]),
+        pointBackgroundColor: radarDomains.map((domain) => bands[levelBand(levels, domain.percent)]),
         pointBorderColor: colors.accent,
         pointRadius: 4,
         pointHoverRadius: 7
       }]
     };
 
+    const compactRadar = window.matchMedia('(max-width: 539px)');
     const radarOptions = {
       responsive: true,
       maintainAspectRatio: false,
       animation: { duration: 220 },
       interaction: { intersect: false },
+      layout: { padding: { top: 8, right: 24, bottom: 8, left: 24 } },
       scales: {
         r: {
           min: 0,
           max: 100,
-          ticks: { stepSize: 25, display: false, backdropColor: 'transparent' },
+          ticks: {
+            stepSize: 25,
+            color: colors.muted,
+            backdropColor: colors.panel,
+            font: { size: 11 },
+            callback: (value) => value > 0 ? value + '%' : ''
+          },
           angleLines: { color: colors.grid },
           grid: { color: colors.grid },
           pointLabels: {
             color: colors.text,
-            font: { size: 12, weight: '600' },
-            padding: 10
+            font: ({ chart }) => ({ size: chart.width < 400 ? 12 : 13, weight: '600', lineHeight: 1.15 }),
+            padding: 6,
+            callback: (label, index) => compactRadar.matches
+              ? String(index + 1)
+              : wrapRadarLabel(label, radarCanvas.clientWidth < 400 ? 13 : 21)
           }
         }
       },
@@ -1034,14 +1245,12 @@ function buildInterviewUI(config) {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            /* Read the current scorecard when hovering, rather than keeping
-               the aggregate from the chart's initial render. */
             title: (items) => {
-              const domain = collectResult().byDomain[items[0] && items[0].dataIndex];
+              const domain = radarDomains[items[0]?.dataIndex];
               return domain ? domain.domain : '';
             },
             label: (context) => {
-              const domain = collectResult().byDomain[context.dataIndex];
+              const domain = radarDomains[context.dataIndex];
               return domain
                 ? domain.score + ' / ' + domain.max + ' (' + domain.percent + '%) - ' + domain.level
                 : '';
@@ -1060,7 +1269,7 @@ function buildInterviewUI(config) {
           if (slice.band === 'good') return colors.ok;
           if (slice.band === 'mid') return colors.warn;
           if (slice.band === 'bad') return colors.bad;
-          return 'rgba(148, 163, 184, 0.42)';
+          return colors.neutral;
         }),
         borderWidth: 0
       }]
@@ -1102,7 +1311,7 @@ function buildInterviewUI(config) {
       domainChartInstance.data = radarData;
       domainChartInstance.options = radarOptions;
       domainChartInstance.update();
-    } else {
+    } else if (showRadar) {
       domainChartInstance = new Chart(radarCanvas, { type: 'radar', data: radarData, options: radarOptions });
     }
 
@@ -1117,359 +1326,388 @@ function buildInterviewUI(config) {
   }
 
   function exportResultCsv(delimiter) {
+    if (!syncInterviewMetaFromForm()) return;
     interviewState.csvDelimiter = delimiter === ',' ? ',' : ';';
-    syncInterviewMetaFromForm();
 
-    const csv = toCsv(collectResult(), interviewState.csvDelimiter);
+    const csv = toCsv(collectResult(), interviewState.csvDelimiter, preferences.dateFormat);
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'interview-recap.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerDownload(blob, interviewExportBaseName() + '.csv');
   }
 
-  function pdfFilename() {
-    return 'interview-recap.pdf';
+  function renderPdfRadar(domains, numbered) {
+    if (domains.length < 3) return '';
+
+    const centerX = 180;
+    const centerY = 76;
+    const radius = 44;
+    const axes = domains.map((domain, index) => {
+      const angle = 2 * Math.PI * index / domains.length;
+      const dx = Math.sin(angle);
+      const dy = -Math.cos(angle);
+      const point = (distance) => [centerX + distance * dx, centerY + distance * dy];
+      const [x, y] = point(radius + 10);
+      const textAnchor = Math.abs(dx) < 0.15 ? 'middle' : dx > 0 ? 'start' : 'end';
+      const label = numbered ? String(index + 1) : wrapRadarLabel(domain.domain, 17);
+      const lines = Array.isArray(label) ? label : [label];
+      const text = lines.map((line, lineIndex) =>
+        `<tspan x="${x}" dy="${lineIndex ? 11 : 0}">${escapeHtml(line)}</tspan>`
+      ).join('');
+      return {
+        point,
+        score: point(radius * domain.percent / 100),
+        band: levelBand(questionnaire.grading.globalLevels, domain.percent),
+        description: escapeHtml(domain.domain + ': ' + domain.percent + '%'),
+        label: `<text class="pdf-radar-label" x="${x}" y="${y + 3 - (lines.length - 1) * 5.5}" text-anchor="${textAnchor}">${text}</text>`
+      };
+    });
+
+    return `<svg class="pdf-radar" viewBox="0 0 360 152" role="img" aria-label="Score percentage by domain">
+      ${[25, 50, 75, 100].map((rate) => `<polygon class="pdf-radar-grid" points="${axes.map((axis) => axis.point(radius * rate / 100).join(',')).join(' ')}"/>`).join('')}
+      ${axes.map((axis) => {
+        const [x, y] = axis.point(radius);
+        return `<line class="pdf-radar-grid" x1="${centerX}" y1="${centerY}" x2="${x}" y2="${y}"/>`;
+      }).join('')}
+      <polygon class="pdf-radar-score" points="${axes.map((axis) => axis.score.join(',')).join(' ')}"/>
+      ${axes.map(({ score: [x, y], band, description, label }) =>
+        `<circle class="pdf-radar-dot pdf-${band}" cx="${x}" cy="${y}" r="2.8"><title>${description}</title></circle>${label}`
+      ).join('')}
+    </svg>`;
   }
 
-  /* Printable dashboard: the same summary, charts, weak points and recap as
-     the live scorecard, rather than the long questionnaire itself. */
+  function renderPdfDistribution(distribution, totalQuestions) {
+    if (!distribution.length) return '';
+
+    let offset = 0;
+    const slices = distribution.map(({ band, count }) => {
+      const dash = `<circle class="pdf-donut-slice pdf-${band}" cx="54" cy="54" r="44"
+        pathLength="${totalQuestions}" stroke-dasharray="${count} ${totalQuestions - count}" stroke-dashoffset="${-offset}"/>`;
+      offset += count;
+      return dash;
+    }).join('');
+    const legend = distribution.map(({ band, name, count }) => `
+      <li><span class="pdf-dot pdf-${band}" aria-hidden="true"></span><span>${escapeHtml(name)}</span>
+        <span class="pdf-breakdown-value"><strong>${count}</strong> <small>(${Math.round(count / totalQuestions * 100)}%)</small></span></li>`
+    ).join('');
+
+    return `<div class="pdf-distribution">
+      <svg class="pdf-donut" viewBox="0 0 108 108" aria-hidden="true">
+        <g transform="rotate(-90 54 54)">${slices}</g>
+        <text class="pdf-donut-count" x="54" y="52" text-anchor="middle">${totalQuestions}</text>
+        <text class="pdf-donut-caption" x="54" y="68" text-anchor="middle">${totalQuestions === 1 ? 'Question' : 'Questions'}</text>
+      </svg>
+      <ul class="pdf-breakdown">${legend}</ul>
+    </div>`;
+  }
+
   function buildPdfReport(result) {
-    const colorForBand = (band) => ({ good: '#16a34a', mid: '#ca8a04', bad: '#dc2626', none: '#94a3b8' }[band] || '#38bdf8');
-    const barChart = (title, items) => `<section class="pdf-chart"><h3>${escapeHtml(title)}</h3>${items.length
-      ? items.map((item) => `<div class="pdf-bar-row"><span>${escapeHtml(item.label)}</span><div class="pdf-bar-track"><i style="width:${Math.max(0, Math.min(100, item.value))}%;background:${colorForBand(item.band)}"></i></div><b>${item.valueLabel}</b></div>`).join('')
-      : '<p class="pdf-muted">No data available.</p>'}</section>`;
+    const { meta, summary, responses, byDomain } = result;
+    const rated = responses.filter((response) => response.points !== null);
+    const verdictBand = rated.length ? levelBand(questionnaire.grading.globalLevels, summary.ratio) : 'none';
+    const verdict = rated.length ? summary.level : 'Pending';
+    const distribution = gradeDistribution(responses, maxScore, labels);
+    const radarDomains = byDomain.filter((domain) => domain.max > 0);
+    const numberedRadar = radarDomains.length > 8;
+    const radar = renderPdfRadar(radarDomains, numberedRadar);
+    const radarIndices = numberedRadar
+      ? new Map(radarDomains.map((domain, index) => [domain, index + 1]))
+      : new Map();
+    const weakPoints = rated.filter((response) => isWeakScore(response.points, maxScore));
 
-    const domainRows = result.byDomain.map((domain) => `<tr>
-      <td>${escapeHtml(domain.domain)}</td><td>${domain.score} / ${domain.max}</td><td>${domain.percent}%</td><td>${escapeHtml(domain.level)}</td>
-    </tr>`).join('');
-    const domainChart = result.byDomain.map((domain) => ({
-      label: domain.domain,
-      value: domain.percent,
-      valueLabel: domain.percent + '%',
-      band: levelBand(questionnaire.grading.globalLevels, domain.percent)
-    }));
-    const distribution = gradeDistribution(result.responses, maxScore, labels);
-    const distributionChart = distribution.map((slice) => ({
-      label: slice.name,
-      value: result.summary.totalQuestions ? Math.round((slice.count / result.summary.totalQuestions) * 100) : 0,
-      valueLabel: slice.count + ' (' + (result.summary.totalQuestions ? Math.round((slice.count / result.summary.totalQuestions) * 100) : 0) + '%)',
-      band: slice.band
-    }));
-    const chartSnapshot = (canvasId, label) => {
-      const canvas = document.getElementById(canvasId);
-      if (!canvas || !canvas.width || !canvas.height || canvas.parentElement.hidden) return '';
-
-      const chart = canvasId === 'domainChart' ? domainChartInstance : ringChartInstance;
-      const changes = [];
-      try {
-        /* The live charts use light labels for the dark UI. Make a white-paper
-           snapshot instead, without changing the scorecard after export. */
-        if (chart && canvasId === 'domainChart') {
-          const radial = chart.options.scales && chart.options.scales.r;
-          if (radial && radial.pointLabels && radial.angleLines && radial.grid) {
-            changes.push([radial.pointLabels, 'color', radial.pointLabels.color]);
-            changes.push([radial.angleLines, 'color', radial.angleLines.color]);
-            changes.push([radial.grid, 'color', radial.grid.color]);
-            radial.pointLabels.color = '#172033';
-            radial.angleLines.color = '#cbd5e1';
-            radial.grid.color = '#cbd5e1';
-          }
-        } else if (chart) {
-          const legendLabels = chart.options.plugins && chart.options.plugins.legend && chart.options.plugins.legend.labels;
-          if (legendLabels) {
-            changes.push([legendLabels, 'color', legendLabels.color]);
-            legendLabels.color = '#172033';
-          }
-        }
-        if (chart && changes.length) chart.update('none');
-
-        if (chart && canvasId === 'distributionChart') {
-          const arcs = chart.getDatasetMeta(0).data;
-          const context = canvas.getContext('2d');
-          context.save();
-          context.font = '700 13px Arial, sans-serif';
-          context.textAlign = 'center';
-          context.textBaseline = 'middle';
-          arcs.forEach((arc, index) => {
-            const slice = distribution[index];
-            if (!slice || !slice.count) return;
-            const percent = result.summary.totalQuestions
-              ? Math.round((slice.count / result.summary.totalQuestions) * 100)
-              : 0;
-            const angle = (arc.startAngle + arc.endAngle) / 2;
-            const radius = (arc.innerRadius + arc.outerRadius) / 2;
-            const x = arc.x + Math.cos(angle) * radius;
-            const y = arc.y + Math.sin(angle) * radius;
-            context.lineWidth = 4;
-            context.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-            context.strokeText(percent + '%', x, y);
-            context.fillStyle = '#172033';
-            context.fillText(percent + '%', x, y);
-          });
-          context.restore();
-        }
-
-        const image = document.createElement('canvas');
-        image.width = canvas.width;
-        image.height = canvas.height;
-        const context = image.getContext('2d');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, image.width, image.height);
-        context.drawImage(canvas, 0, 0);
-        return `<figure class="pdf-score-chart"><img src="${image.toDataURL('image/png')}" alt="${escapeHtml(label)}"><figcaption>${escapeHtml(label)}</figcaption></figure>`;
-      } catch (error) {
-        console.warn('Unable to include score overview chart in PDF preview:', error);
-        return '';
-      } finally {
-        changes.forEach(([target, property, value]) => { target[property] = value; });
-        if (chart && changes.length) chart.update('none');
-      }
-    };
-    const visualCharts = [
-      chartSnapshot('domainChart', 'Score by domain'),
-      chartSnapshot('distributionChart', 'Answer breakdown')
-    ].filter(Boolean).join('');
-    const chartsHtml = visualCharts || barChart('Score by domain', domainChart) + barChart('Answer breakdown', distributionChart);
-    const weakPoints = result.responses.filter((response) => response.points !== null && isWeakScore(response.points, maxScore));
-    const weakHtml = weakPoints.length
-      ? '<ul>' + weakPoints.map((response) => '<li>' + escapeHtml(response.questionLabel) + ' - ' + response.points + '/' + maxScore + '</li>').join('') + '</ul>'
-      : '<p class="pdf-muted">No weak points identified.</p>';
-    const recapRows = result.responses.map((response) => `<tr>
-      <td>${escapeHtml(response.questionLabel)}</td><td>${escapeHtml(response.domain)}</td><td class="pdf-status-${statusClass(response.points, maxScore).replace('status-', '')}">${escapeHtml(response.status)}</td><td>${response.points === null ? '-' : response.points + ' / ' + maxScore}</td><td>${response.notes ? escapeHtml(response.notes).replaceAll('\n', '<br>') : '<span class="pdf-muted">No notes</span>'}</td>
-    </tr>`).join('');
+    const generatedAt = new Date(meta.exportedAt);
+    const metaField = (label, value) =>
+      `<div><dt>${label}</dt><dd>${escapeHtml(value || 'Not specified')}</dd></div>`;
+    const status = (band, text) => `<span class="pdf-status pdf-${band}">${escapeHtml(text)}</span>`;
+    const domainRows = byDomain.map((domain) => {
+      const band = domain.max ? levelBand(questionnaire.grading.globalLevels, domain.percent) : 'none';
+      const axis = radarIndices.get(domain);
+      return `<tr>
+        <th scope="row">${axis ? axis + '. ' : ''}${escapeHtml(domain.domain)}</th>
+        <td class="pdf-number">${domain.score} / ${domain.max}</td>
+        <td><div class="pdf-rate"><span class="pdf-bar" aria-hidden="true"><i class="pdf-${band}" style="width:${domain.percent}%"></i></span><strong>${domain.percent}%</strong></div></td>
+        <td>${status(band, domain.level)}</td>
+      </tr>`;
+    }).join('');
+    const breakdown = renderPdfDistribution(distribution, summary.totalQuestions);
+    const weakRows = weakPoints.map((response) =>
+      `<li><span>${escapeHtml(response.questionLabel || response.questionText)}<small>${escapeHtml(response.domain)}</small></span><strong class="pdf-${scoreBand(response.points, maxScore)}">${response.points} / ${maxScore}</strong></li>`
+    ).join('');
+    const recapRows = responses.map((response) => {
+      const band = response.points === null ? 'none' : scoreBand(response.points, maxScore);
+      return `<tr>
+        <th scope="row">${escapeHtml(response.questionLabel || response.questionText)}</th>
+        <td>${escapeHtml(response.domain)}</td>
+        <td class="pdf-rating pdf-${band}">${escapeHtml(response.status)}</td>
+        <td class="pdf-number">${response.points === null ? '<span aria-label="Not rated">-</span>' : response.points + ' / ' + maxScore}</td>
+        <td class="pdf-notes">${response.notes ? escapeHtml(response.notes) : '<span class="pdf-muted">No notes</span>'}</td>
+      </tr>`;
+    }).join('');
 
     const report = document.createElement('article');
-    report.className = 'pdf-export-source';
-    report.innerHTML = `<style>
-      .pdf-export-source { width: 760px; background: #fff; color: #172033; font: 12px/1.45 Arial, sans-serif; padding: 34px; }
-      .pdf-export-source * { box-sizing: border-box; }
-      .pdf-export-source h1 { margin: 0 0 5px; font-size: 25px; color: #111827; }
-      .pdf-export-source h2 { margin: 22px 0 8px; font-size: 18px; color: #111827; }
-      .pdf-export-source h3 { margin: 0 0 8px; font-size: 13px; color: #111827; }
-      .pdf-export-source p { margin: 6px 0; }
-      .pdf-export-source table { width: 100%; min-width: 0; border-collapse: collapse; margin: 10px 0 18px; }
-      .pdf-export-source th, .pdf-export-source td { border: 1px solid #cbd5e1; padding: 7px; text-align: left; vertical-align: top; }
-      .pdf-export-source th { background: #eaf3f8; }
-      .pdf-export-source thead { display: table-header-group; }
-      .pdf-export-source tr { break-inside: avoid; page-break-inside: avoid; }
-      .pdf-status-good { background: #dcfce7; color: #166534; font-weight: 700; }
-      .pdf-status-mid { background: #fef9c3; color: #854d0e; font-weight: 700; }
-      .pdf-status-bad { background: #fee2e2; color: #991b1b; font-weight: 700; }
-      .pdf-status-none { background: #f1f5f9; color: #64748b; }
-      .pdf-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 18px 0; }
-      .pdf-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0; }
-      .pdf-summary div, .pdf-panel { border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px; }
-      .pdf-summary span, .pdf-muted { color: #64748b; }
-      .pdf-summary strong { display: block; font-size: 16px; color: #111827; }
-      .pdf-panel h2, .pdf-recap h2 { margin-top: 0; }
-      .pdf-panel { margin-top: 14px; }
-      .pdf-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-      .pdf-chart { width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; break-inside: avoid; page-break-inside: avoid; }
-      .pdf-score-chart { width: 100%; min-width: 0; margin: 0; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #172033; text-align: center; break-inside: avoid; page-break-inside: avoid; }
-      .pdf-score-chart img { display: block; width: 100%; height: 220px; object-fit: contain; }
-      .pdf-score-chart figcaption { margin-top: 3px; font-size: 11px; font-weight: 700; }
-      .pdf-bar-row { display: grid; grid-template-columns: minmax(75px, 1fr) 2fr auto; gap: 6px; align-items: center; margin: 7px 0; font-size: 10px; }
-      .pdf-bar-track { height: 10px; overflow: hidden; border-radius: 99px; background: #e2e8f0; }
-      .pdf-bar-track i { display: block; height: 100%; border-radius: inherit; }
-      .pdf-recap { break-before: page; page-break-before: always; }
-      .pdf-recap-inline { margin-top: 18px; }
-      .pdf-recap-inline h2 { margin: 0 0 8px; }
-      .pdf-recap-inline table { margin-bottom: 0; }
-      .pdf-export-source ul { margin: 6px 0 0; padding-left: 19px; }
-      .print-weakness-page ul { columns: 2; column-gap: 28px; column-fill: auto; }
-      .print-weakness-page li { margin: 0 0 10px; padding-right: 4px; overflow-wrap: anywhere; break-inside: avoid; page-break-inside: avoid; }
-    </style>
-    <header><h1>${escapeHtml(result.meta.title)}</h1><p class="pdf-muted">${escapeHtml(result.meta.subtitle)}</p></header>
-    <div class="pdf-meta"><div><strong>Candidate:</strong> ${escapeHtml(result.meta.candidate || 'Not specified')}</div><div><strong>Interviewer:</strong> ${escapeHtml(result.meta.interviewer || 'Not specified')}</div><div><strong>Interview date:</strong> ${escapeHtml(result.meta.interviewDate || 'Not specified')}</div><div><strong>Generated:</strong> ${escapeHtml(new Date(result.meta.exportedAt).toLocaleString())}</div></div>
-    <section><h2>Score overview</h2><div class="pdf-summary"><div><span>Score</span><strong>${result.summary.totalScore} / ${result.summary.totalMax}</strong></div><div><span>Rate</span><strong>${result.summary.ratio}%</strong></div><div><span>Level</span><strong>${escapeHtml(result.summary.level)}</strong></div></div></section>
-    <section class="pdf-chart-grid">${chartsHtml}</section>
-    <section><h2>Levels by domain</h2><table><thead><tr><th>Domain</th><th>Score</th><th>Rate</th><th>Level</th></tr></thead><tbody>${domainRows}</tbody></table></section>
-    <section class="pdf-panel pdf-weaknesses"><h2>Weak points</h2>${weakHtml}</section>
-    <section class="pdf-recap"><h2>HR summary</h2><table><thead><tr><th>Question</th><th>Domain</th><th>Status</th><th>Points</th><th>Answer / notes</th></tr></thead><tbody>${recapRows}</tbody></table></section>`;
+    report.className = 'pdf-document';
+    report.innerHTML = `
+      <header class="pdf-header">
+        <div class="pdf-masthead">
+          <p>Interview report</p>
+          <h1>${escapeHtml(meta.title)}</h1>
+          ${meta.subtitle ? `<p class="pdf-subtitle">${escapeHtml(meta.subtitle)}</p>` : ''}
+        </div>
+        <dl class="pdf-meta">
+          ${metaField('Candidate', meta.candidate)}
+          ${metaField('Interviewer', meta.interviewer)}
+          ${metaField('Interview date', formatInterviewDate(meta.interviewDate, preferences.dateFormat))}
+          ${metaField('Generated', formatInterviewDate(localIsoDate(generatedAt), preferences.dateFormat))}
+        </dl>
+      </header>
+      <section class="pdf-section">
+        <h2>Overall result</h2>
+        <dl class="pdf-summary">
+          <div class="pdf-verdict pdf-${verdictBand}"><dt>Level</dt><dd>${escapeHtml(verdict)}</dd></div>
+          <div><dt>Score</dt><dd>${summary.totalScore} / ${summary.totalMax}</dd></div>
+          <div><dt>Rate</dt><dd>${summary.ratio}%</dd></div>
+          <div><dt>Rated</dt><dd>${rated.length} / ${summary.totalQuestions}</dd></div>
+        </dl>
+      </section>
+      ${domainRows ? `<section class="pdf-section" data-print-items="tbody">
+        <h2>Results by domain</h2>
+        <table class="pdf-domain-table">
+          <colgroup><col style="width:34%"><col style="width:14%"><col style="width:26%"><col style="width:26%"></colgroup>
+          <thead><tr><th scope="col">Domain</th><th scope="col">Score</th><th scope="col">Rate</th><th scope="col">Level</th></tr></thead>
+          <tbody>${domainRows}</tbody>
+        </table>
+      </section>` : ''}
+      ${breakdown ? `<section class="pdf-section${radar ? ' pdf-charts' : ''}">
+        ${radar ? `<div><h2>Domain radar</h2>${radar}</div>` : ''}
+        <div>
+          <h2>Ratings breakdown</h2>
+          ${breakdown}
+        </div>
+      </section>` : ''}
+      <section class="pdf-section" ${weakRows ? 'data-print-items="ul"' : ''}>
+        <h2>Weak points</h2>
+        ${weakRows ? `<ul class="pdf-weak-points">${weakRows}</ul>` : '<p class="pdf-muted">No weak points identified.</p>'}
+      </section>
+      <section class="pdf-section pdf-recap" ${recapRows ? 'data-print-items="tbody"' : ''}>
+        <h2>Question-by-question recap</h2>
+        ${recapRows ? `<table class="pdf-recap-table">
+          <colgroup><col style="width:23%"><col style="width:16%"><col style="width:15%"><col style="width:8%"><col style="width:38%"></colgroup>
+          <thead><tr><th scope="col">Question</th><th scope="col">Domain</th><th scope="col">Rating</th><th scope="col">Points</th><th scope="col">Recruiter notes</th></tr></thead>
+          <tbody>${recapRows}</tbody>
+        </table>` : '<p class="pdf-muted">No questions in this interview.</p>'}
+      </section>`;
     return report;
   }
 
+  function paginatePdfReport(report, preview) {
+    const doc = preview.ownerDocument;
+    const pages = [];
+    const minimumSectionRows = 5;
+    let content;
+    const projectLink = '<a href="https://github.com/PHD59fr/interview-scorecard"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>PHD59fr/interview-scorecard</span></a>';
+    let footer;
+
+    const addPage = () => {
+      const page = doc.createElement('section');
+      page.className = 'print-page';
+      content = doc.createElement('article');
+      content.className = report.className;
+      footer = doc.createElement('footer');
+      footer.className = 'pdf-footer';
+      footer.innerHTML = projectLink + '<span></span>';
+      page.append(content, footer);
+      preview.appendChild(page);
+      pages.push(footer);
+    };
+    const fits = () => content.getBoundingClientRect().bottom + 8 <= footer.getBoundingClientRect().top + 0.5;
+    const usePrintFlow = () => {
+      const page = doc.createElement('section');
+      page.className = 'print-page print-flow';
+      report.querySelectorAll('[data-print-items]').forEach((section) => {
+        const items = [...section.querySelector(section.dataset.printItems).children];
+        const openingRows = Math.min(items.length, minimumSectionRows);
+        items.slice(0, openingRows - 1).forEach((item) => item.classList.add('pdf-keep-with-next'));
+      });
+      const flowFooter = doc.createElement('footer');
+      flowFooter.className = 'pdf-footer pdf-flow-footer';
+      flowFooter.innerHTML = projectLink;
+      page.append(report, flowFooter);
+      preview.replaceChildren(page);
+    };
+
+    addPage();
+    for (const section of [...report.cloneNode(true).children]) {
+      const itemSelector = section.dataset.printItems;
+      if (!itemSelector) {
+        content.appendChild(section);
+        if (!fits() && content.children.length > 1) {
+          addPage();
+          content.appendChild(section);
+        }
+        if (!fits()) return usePrintFlow();
+        continue;
+      }
+
+      let block = section;
+      let list = block.querySelector(itemSelector);
+      const items = [...list.children];
+      list.replaceChildren();
+      const heading = block.querySelector('h2').textContent;
+      const followsContent = content.childElementCount > 0;
+      content.appendChild(block);
+
+      if (followsContent) {
+        list.append(...items.slice(0, minimumSectionRows));
+        if (!fits()) {
+          addPage();
+          content.appendChild(block);
+        }
+        list.replaceChildren();
+      }
+
+      for (const item of items) {
+        list.appendChild(item);
+        if (fits()) continue;
+
+        item.remove();
+        const continued = list.children.length > 0;
+        if (!continued) block.remove();
+        if (!content.children.length) return usePrintFlow();
+
+        addPage();
+        block = block.cloneNode(true);
+        list = block.querySelector(itemSelector);
+        list.replaceChildren(item);
+        if (continued) block.querySelector('h2').textContent = heading + ' (continued)';
+        content.appendChild(block);
+        if (!fits()) return usePrintFlow();
+      }
+    }
+
+    pages.forEach((pageFooter, index) => {
+      pageFooter.lastElementChild.textContent = (index + 1) + ' / ' + pages.length;
+    });
+  }
+
   function exportResultPdf() {
-    syncInterviewMetaFromForm();
+    if (!validateInterviewDate(true)) return;
     const printWindow = window.open('', 'scorecard-pdf');
     if (!printWindow) {
       window.alert('The print window was blocked. Allow pop-ups for this page and try again.');
       return;
     }
 
-    const result = collectResult();
-    const report = buildPdfReport(result);
-    const title = escapeHtml(pdfFilename().replace(/\.pdf$/i, ''));
-
-    /* Same native-print approach as cv.devroede.dev: show the actual A4 pages
-       first, then let the user choose when to open the browser print dialog. */
-    printWindow.document.open();
-    let previewPrepared = false;
-    const preparePrintPreview = () => {
-      if (previewPrepared) return;
-      /* Wait for fonts, canvas snapshots and CSS layout. Measuring inside the
-         load callback itself is too early in Chromium and misses overflow. */
-      printWindow.requestAnimationFrame(() => printWindow.requestAnimationFrame(() => {
-        const previewDocument = printWindow.document;
-        const recap = previewDocument.querySelector('.pdf-recap');
-        const weaknesses = previewDocument.querySelector('.pdf-weaknesses');
-        const preview = previewDocument.getElementById('printPreview');
-        if (!recap || !preview) {
-          window.setTimeout(preparePrintPreview, 25);
-          return;
-        }
-        previewPrepared = true;
-        const overflows = (sheet, content) => {
-          const style = printWindow.getComputedStyle(sheet);
-          const usableBottom = sheet.getBoundingClientRect().bottom - parseFloat(style.paddingBottom || '0');
-          return content.getBoundingClientRect().bottom > usableBottom + 0.5;
-        };
-
-        /* Build both the dashboard and recap into physical A4 sheets. This keeps
-           the screen preview honest: no overflow can be silently cropped. */
-        const header = recap.querySelector('thead').innerHTML;
-        const rows = [...recap.querySelectorAll('tbody tr')];
-        recap.remove();
-        const weaknessItems = weaknesses ? [...weaknesses.querySelectorAll('li')] : [];
-        if (weaknessItems.length) weaknesses.remove();
-
-        const firstPage = preview.querySelector('.print-page');
-        const firstSource = firstPage && firstPage.querySelector('.pdf-export-source');
-        if (firstPage && firstSource) {
-          const blocks = [...firstSource.children].filter((child) => child.tagName !== 'STYLE');
-          blocks.forEach((block) => block.remove());
-
-          let dashboardPage = firstPage;
-          let dashboardSource = firstSource;
-          let blockCount = 0;
-          const addDashboardPage = () => {
-            dashboardPage = previewDocument.createElement('section');
-            dashboardPage.className = 'print-page';
-            dashboardSource = previewDocument.createElement('article');
-            dashboardSource.className = 'pdf-export-source';
-            dashboardPage.appendChild(dashboardSource);
-            preview.appendChild(dashboardPage);
-            blockCount = 0;
-          };
-
-          blocks.forEach((block) => {
-            dashboardSource.appendChild(block);
-            blockCount += 1;
-            if (overflows(dashboardPage, dashboardSource) && blockCount > 1) {
-              dashboardSource.removeChild(block);
-              addDashboardPage();
-              dashboardSource.appendChild(block);
-              blockCount = 1;
-            }
-          });
-        }
-
-        /* Weak points can be numerous, so split the list item by item instead
-           of allowing one tall card to run through the bottom of an A4 page. */
-        let weaknessPage;
-        let weaknessSource;
-        if (weaknessItems.length) {
-          let weaknessList;
-          const addWeaknessPage = (continued) => {
-            weaknessPage = previewDocument.createElement('section');
-            weaknessPage.className = 'print-page print-weakness-page';
-            weaknessSource = previewDocument.createElement('article');
-            weaknessSource.className = 'pdf-export-source';
-            weaknessSource.innerHTML = `<section class="pdf-panel"><h2>Weak points${continued ? ' (continued)' : ''}</h2><ul></ul></section>`;
-            weaknessPage.appendChild(weaknessSource);
-            preview.appendChild(weaknessPage);
-            weaknessList = weaknessSource.querySelector('ul');
-          };
-
-          addWeaknessPage(false);
-          weaknessItems.forEach((item) => {
-            weaknessList.appendChild(item);
-            if (overflows(weaknessPage, weaknessSource) && weaknessList.children.length > 1) {
-              item.remove();
-              addWeaknessPage(true);
-              weaknessList.appendChild(item);
-            }
-          });
-        }
-
-        let page;
-        let body;
-        let recapIsInline = false;
-        const addPage = (includeTitle) => {
-          page = previewDocument.createElement('section');
-          page.className = 'print-page print-recap-page';
-          page.innerHTML = `<article class="pdf-export-source">${includeTitle ? '<h2>HR summary</h2>' : '<h2>HR summary (continued)</h2>'}<table><thead>${header}</thead><tbody></tbody></table></article>`;
-          preview.appendChild(page);
-          body = page.querySelector('tbody');
-        };
-
-        /* Use the remaining room on the final weak-points page before opening
-           a dedicated recap sheet.  A table header is kept with the first row
-           so the recap is still legible when only part of it fits. */
-        if (weaknessPage && weaknessSource) {
-          const inlineRecap = previewDocument.createElement('section');
-          inlineRecap.className = 'pdf-recap-inline';
-          inlineRecap.innerHTML = `<h2>HR summary</h2><table><thead>${header}</thead><tbody></tbody></table>`;
-          weaknessSource.appendChild(inlineRecap);
-
-          if (overflows(weaknessPage, inlineRecap.querySelector('table'))) {
-            inlineRecap.remove();
-            addPage(true);
-          } else {
-            page = weaknessPage;
-            body = inlineRecap.querySelector('tbody');
-            recapIsInline = true;
-          }
-        } else {
-          addPage(true);
-        }
-
-        rows.forEach((row) => {
-          body.appendChild(row);
-          if (overflows(page, page.querySelector('table'))) {
-            /* The header may fit in the remaining space while its first row
-               does not. In that case, keep the recap together on a new page. */
-            if (recapIsInline && body.children.length === 1) {
-              body.closest('.pdf-recap-inline').remove();
-              addPage(true);
-              body.appendChild(row);
-              recapIsInline = false;
-            } else if (body.children.length > 1) {
-              body.removeChild(row);
-              addPage(false);
-              body.appendChild(row);
-              recapIsInline = false;
-            }
-          }
-        });
-      }));
-    };
-    printWindow.document.write(`<!doctype html>
+    const report = buildPdfReport(collectResult());
+    const title = escapeHtml(interviewExportBaseName());
+    const doc = printWindow.document;
+    doc.open();
+    doc.write(`<!doctype html>
       <html lang="en"><head><meta charset="utf-8"><title>${title}</title>
       <style>
         @page { size: A4 portrait; margin: 0; }
-        html, body { margin: 0; padding: 0; }
-        body { background: #e2e8f0; }
-        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .print-page { box-sizing: border-box; width: 210mm; height: 297mm; margin: 10mm auto; padding: 10mm; overflow: hidden; background: #fff; box-shadow: 0 2mm 8mm rgba(15, 23, 42, .2); break-after: page; page-break-after: always; }
-        .print-page:last-child { break-after: auto; page-break-after: auto; }
-        .pdf-export-source { width: auto !important; margin: 0; padding: 0 !important; }
-        .print-recap-page h2 { margin-top: 0; }
-        .print-weakness-page h2 { margin-top: 0; }
+        @page scorecard-flow { size: A4 portrait; margin: 13mm; }
+        html, body { margin: 0; }
+        body { background: #e4e9f0; color: #172a3d; font: 10pt/1.35 Arial, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        .print-toolbar { position: sticky; top: 0; z-index: 1; background: #142a40; color: #fff; }
+        .print-toolbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 210mm; margin: auto; padding: 10px 16px; }
+        .print-toolbar strong { font: 600 14px system-ui, sans-serif; }
+        .print-toolbar button { padding: 8px 13px; border: 0; border-radius: 7px; background: #ceeef2; color: #142a40; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+        .print-toolbar button:disabled { opacity: .65; cursor: wait; }
+        .print-toolbar button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+        #printPreview { overflow-x: auto; }
+        .print-page { box-sizing: border-box; position: relative; width: 210mm; height: 297mm; margin: 8mm auto; padding: 13mm; background: #fff; box-shadow: 0 2mm 7mm #172a3d26; break-after: page; }
+        .print-page:last-child { break-after: auto; }
+        .print-flow { height: auto; }
+        .print-flow .pdf-document tr { break-inside: auto; }
+        .print-flow .pdf-keep-with-next { break-after: avoid; }
+        .pdf-document { overflow-wrap: anywhere; }
+        .pdf-document h1, .pdf-document h2, .pdf-document p, .pdf-document dl, .pdf-document dd { margin: 0; }
+        .pdf-masthead { padding-bottom: 10px; border-bottom: 1px solid #d5dfe8; }
+        .pdf-masthead > p:first-child { color: #53677a; font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .pdf-masthead h1 { margin-top: 4px; color: #142a40; font-size: 23pt; line-height: 1.08; letter-spacing: -.025em; }
+        .pdf-masthead .pdf-subtitle { margin-top: 5px; color: #4b5e71; font-size: 9pt; }
+        .pdf-document .pdf-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px 0; border-bottom: 1px solid #d5dfe8; }
+        .pdf-meta > div { min-width: 0; padding: 0 9px; }
+        .pdf-meta > div:first-child { padding-left: 0; }
+        .pdf-meta > div + div { border-inline-start: 1px solid #d5dfe8; }
+        .pdf-document dt { margin-bottom: 3px; color: #4b5e71; font-size: 8pt; font-weight: 600; }
+        .pdf-document dd { font-weight: 700; }
+        .pdf-section { margin-top: 12px; }
+        .pdf-section:first-child { margin-top: 0; }
+        .pdf-section h2 { margin-bottom: 6px; padding-inline-start: 7px; border-inline-start: 3px solid #159297; color: #142a40; font-size: 11pt; line-height: 1.25; break-after: avoid; }
+        .pdf-summary { display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid #d9e6ed; border-radius: 7px; background: #f3f7fa; }
+        .pdf-summary > div { min-width: 0; padding: 7px 10px; }
+        .pdf-summary > div + div { border-inline-start: 1px solid #d9e6ed; }
+        .pdf-summary dd { font-size: 14pt; font-variant-numeric: tabular-nums; line-height: 1.16; }
+        .pdf-summary .pdf-verdict { background: #e8f3f4; }
+        .pdf-good { color: #237051; }
+        .pdf-mid { color: #845313; }
+        .pdf-bad { color: #a22e3b; }
+        .pdf-none, .pdf-muted { color: #53677a; }
+        .pdf-status { display: inline-block; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 9%, #fff); font-weight: 600; }
+        .pdf-document table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.8pt; }
+        .pdf-document thead { display: table-header-group; }
+        .pdf-document tr { break-inside: avoid; }
+        .pdf-document th, .pdf-document td { padding: 5px 7px; border-bottom: 1px solid #dce5eb; vertical-align: top; text-align: left; }
+        .pdf-document thead th { background: #eaf1f6; color: #324d63; font-size: 8pt; font-weight: 700; }
+        .pdf-document tbody th { color: #142a40; font-weight: 600; }
+        .pdf-document tbody tr:nth-child(even) { background: #f7fafb; }
+        .pdf-rating { font-weight: 600; }
+        .pdf-rating.pdf-good { background: #d9f3e5; }
+        .pdf-rating.pdf-mid { background: #fff0c8; }
+        .pdf-rating.pdf-bad { background: #fbe0e2; }
+        .pdf-rating.pdf-none { background: #e9edf2; }
+        .pdf-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .pdf-rate { display: grid; grid-template-columns: minmax(0, 1fr) 4ch; align-items: center; gap: 7px; }
+        .pdf-rate strong { text-align: right; font-variant-numeric: tabular-nums; }
+        .pdf-bar { display: flex; height: 6px; overflow: hidden; border-radius: 6px; background: #e5ecf1; }
+        .pdf-bar i, .pdf-dot { background: currentColor; }
+        .pdf-distribution { display: grid; grid-template-columns: 102px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 108px; }
+        .pdf-donut { display: block; width: 100%; }
+        .pdf-donut-slice { fill: none; stroke: currentColor; stroke-width: 13; }
+        .pdf-donut-count { fill: #142a40; font-size: 23px; font-weight: 700; }
+        .pdf-donut-caption { fill: #53677a; font-size: 10px; }
+        .pdf-breakdown, .pdf-weak-points { margin: 0; padding: 0; list-style: none; }
+        .pdf-breakdown { display: grid; gap: 4px; font-size: 9pt; }
+        .pdf-breakdown-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .pdf-breakdown-value small { color: #53677a; font-size: 8pt; }
+        .pdf-charts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; break-inside: avoid; }
+        .pdf-charts > div { min-width: 0; padding: 7px 9px; border: 1px solid #dce5eb; border-radius: 7px; background: #f9fbfc; }
+        .pdf-charts h2 { padding: 0; border: 0; }
+        .pdf-radar { display: block; width: 100%; height: 134px; }
+        .pdf-radar-grid { fill: none; stroke: #b6c8d6; stroke-width: .8; }
+        .pdf-radar-score { fill: #16949930; stroke: #08787e; stroke-width: 1.8; }
+        .pdf-radar-dot { fill: currentColor; stroke: #fff; stroke-width: .9; }
+        .pdf-radar-label { fill: #253e53; font-size: 10px; font-weight: 600; }
+        .pdf-breakdown li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 6px; }
+        .pdf-dot { width: 7px; height: 7px; border-radius: 50%; }
+        .pdf-weak-points li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 4px 0; border-bottom: 1px solid #e6edf2; break-inside: avoid; }
+        .pdf-weak-points small { margin-left: 8px; color: #53677a; }
+        .pdf-notes { white-space: pre-wrap; }
+        .pdf-footer a { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-underline-offset: 2px; }
+        .print-flow .pdf-flow-footer { position: static; margin-top: 16px; break-inside: avoid; }
+        .pdf-footer { position: absolute; bottom: 10mm; left: 13mm; right: 13mm; border-top: 1px solid #d5dfe8; padding-top: 6px; color: #53677a; font-size: 8pt; display: flex; justify-content: space-between; }
         @media print {
           body { background: #fff; }
-          /* The preview pages are the actual print pages: keeping their exact
-             size prevents Chrome from recalculating and clipping weak points. */
+          #printPreview { overflow: visible; }
+          .print-toolbar { display: none; }
           .print-page { margin: 0; box-shadow: none; }
+          .print-flow { page: scorecard-flow; width: auto; padding: 0; }
         }
-      </style></head><body><main id="printPreview"><section class="print-page">${report.outerHTML}</section></main></body></html>`);
-    printWindow.document.close();
-    /* Run after the newly written document is active; reused pop-up windows
-       can otherwise fire a stale load event before document.write(). */
-    window.setTimeout(preparePrintPreview, 50);
+      </style></head><body>
+        <header class="print-toolbar"><div class="print-toolbar-inner">
+          <strong>A4 print preview</strong>
+          <button id="printNow" type="button" disabled>Print / Save as PDF</button>
+        </div></header>
+        <main id="printPreview"></main>
+      </body></html>`);
+    doc.close();
+
+    const button = doc.getElementById('printNow');
+    button.addEventListener('click', () => printWindow.print());
+    printWindow.requestAnimationFrame(() => {
+      if (printWindow.closed || printWindow.document.getElementById('printNow') !== button) return;
+      paginatePdfReport(report, doc.getElementById('printPreview'));
+      button.disabled = false;
+    });
   }
 
   function update() {
@@ -1500,6 +1738,7 @@ function buildInterviewUI(config) {
 
     const ratio = result.summary.ratio;
     document.getElementById('totalScore').textContent = totalScore + ' / ' + totalMax;
+    document.getElementById('interviewProgress').value = answered;
     document.getElementById('answeredCount').textContent = answered + ' / ' + totalQuestions;
     document.getElementById('ratio').textContent = ratio + '%';
 
@@ -1520,19 +1759,18 @@ function buildInterviewUI(config) {
       : '<li>No weak points identified.</li>';
 
     const domainLevels = document.getElementById('domainLevels');
-    domainLevels.innerHTML = '';
 
-    document.querySelectorAll('#app .section-card').forEach((sectionEl) => {
+    document.querySelectorAll('#app .section-card').forEach((sectionEl, index) => {
       const sectionQuestions = [...sectionEl.querySelectorAll('.question')];
       const max = sectionQuestions.length * maxScore;
       const score = sectionQuestions.reduce((sum, questionEl) => sum + (getQuestionScore(questionEl) ?? 0), 0);
       const percent = max ? Math.round((score / max) * 100) : 0;
-      const title = sectionEl.querySelector('h2').textContent;
       sectionEl.querySelector('[data-section-score]').textContent = score + ' / ' + max + ' (' + percent + '%)';
 
-      const li = document.createElement('li');
-      li.textContent = title + ': ' + percent + '% (' + getLevel(questionnaire.grading.globalLevels, percent) + ')';
-      domainLevels.appendChild(li);
+      const hasRating = sectionEl.querySelector('input[type="radio"]:checked');
+      domainLevels.children[index].querySelector('small').textContent = hasRating
+        ? percent + '% · ' + getLevel(questionnaire.grading.globalLevels, percent)
+        : 'Not rated';
     });
 
     const recapBody = document.getElementById('recapTableBody');
@@ -1576,15 +1814,41 @@ function buildInterviewUI(config) {
     });
   });
 
-  ['candidateInput', 'interviewerInput', 'interviewDateInput'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('change', syncInterviewMetaFromForm);
+  const dateInput = document.getElementById('interviewDateInput');
+  const datePicker = document.getElementById('interviewDatePicker');
+  function validateInterviewDate(focusOnError = false) {
+    if (syncInterviewMetaFromForm()) return true;
+    setInterviewDateError(dateInput, true);
+    if (focusOnError) dateInput.focus();
+    return false;
+  }
+
+  dateInput.addEventListener('blur', () => {
+    if (validateInterviewDate()) refreshInterviewDateField();
   });
+  datePicker.addEventListener('click', () => {
+    if (typeof datePicker.showPicker !== 'function') return;
+    try {
+      datePicker.showPicker();
+    } catch {
+      // Let the browser handle its native click if it cannot open the picker here.
+    }
+  });
+  const usePickedDate = () => {
+    dateInput.value = formatInterviewDate(datePicker.value, preferences.dateFormat);
+  };
+  datePicker.addEventListener('input', usePickedDate);
+  datePicker.addEventListener('change', usePickedDate);
+
+  app.querySelector('.recap-meta').addEventListener('input', syncInterviewMetaFromForm);
+  app.querySelector('.recap-meta').addEventListener('change', syncInterviewMetaFromForm);
 
   const exportBtn = document.getElementById('exportResultBtn');
   const csvSeparatorDialog = document.getElementById('csvSeparatorDialog');
   if (exportBtn) {
-    exportBtn.addEventListener('click', () => csvSeparatorDialog.showModal());
+    exportBtn.addEventListener('click', () => {
+      if (validateInterviewDate(true)) csvSeparatorDialog.showModal();
+    });
   }
 
   if (csvSeparatorDialog) {
@@ -1601,6 +1865,8 @@ function buildInterviewUI(config) {
     exportPdfBtn.addEventListener('click', exportResultPdf);
   }
 
+  questionnaireEl.addEventListener('themechange', renderCharts);
+  refreshInterviewDateField();
   update();
 
   /* The chart library is fetched once, after the scorecard is interactive, so
@@ -1751,6 +2017,93 @@ function syncEditorMeta() {
   renderPreview();
 }
 
+// The destination is an insertion gap in the list before removing the source.
+function moveEditorItem(sectionIndex, questionIndex, targetSection, gap) {
+  const sections = editorState.sections;
+  const isSection = questionIndex === null;
+  const from = isSection ? sections : sections[sectionIndex].questions;
+  const to = isSection ? sections : sections[targetSection].questions;
+  const index = isSection ? sectionIndex : questionIndex;
+  const destination = from === to && index < gap ? gap - 1 : gap;
+  if (from === to && index === destination) return;
+
+  const [item] = from.splice(index, 1);
+  to.splice(destination, 0, item);
+  persistState();
+  renderSectionsEditor();
+  renderPreview();
+  const dialogId = isSection ? 'sectionDialog-' + destination : 'questionDialog-' + targetSection + '-' + destination;
+  document.querySelector('[data-dialog="' + dialogId + '"]').focus();
+  setEditorStatus(isSection ? 'Section moved.' : 'Question moved.');
+}
+
+function setupEditorReordering(list) {
+  if (!list) return;
+  let source = null;
+  let marker = null;
+  function clearMarker() {
+    if (marker) delete marker.dataset.dropEdge;
+    marker = null;
+  }
+  function destination(event) {
+    const section = event.target.closest('[data-section-index]');
+    if (!source || !section) return null;
+    const targetSection = Number(section.dataset.sectionIndex);
+    const question = event.target.closest('[data-question-index]');
+    if (source.question !== null && !question) {
+      return { element: section.querySelector('[data-question-list]'), edge: 'after',
+        targetSection, gap: editorState.sections[targetSection].questions.length };
+    }
+    const element = source.question === null ? section : question;
+    const rect = element.getBoundingClientRect();
+    const after = event.clientY >= rect.top + rect.height / 2;
+    const index = source.question === null ? targetSection : Number(question.dataset.questionIndex);
+    return { element, edge: after ? 'after' : 'before', targetSection, gap: index + Number(after) };
+  }
+
+  list.addEventListener('dragstart', (event) => {
+    if (!event.target.matches('.drag-handle')) return;
+    const section = event.target.closest('[data-section-index]');
+    const question = event.target.closest('[data-question-index]');
+    source = { section: Number(section.dataset.sectionIndex), question: question ? Number(question.dataset.questionIndex) : null };
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', event.target.nextElementSibling.innerText);
+    event.dataTransfer.setDragImage(event.target.parentElement, 12, 12);
+  });
+  list.addEventListener('dragover', (event) => {
+    clearMarker();
+    const target = destination(event);
+    if (!target) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    marker = target.element;
+    marker.dataset.dropEdge = target.edge;
+  });
+  list.addEventListener('dragleave', (event) => {
+    if (!list.contains(event.relatedTarget)) clearMarker();
+  });
+  list.addEventListener('dragend', () => {
+    clearMarker();
+    source = null;
+  });
+  list.addEventListener('drop', (event) => {
+    const target = destination(event);
+    if (!target) return;
+    event.preventDefault();
+    clearMarker();
+    const { section, question } = source;
+    source = null;
+    moveEditorItem(section, question, target.targetSection, target.gap);
+  });
+  list.addEventListener('change', (event) => {
+    if (!event.target.matches('[data-move-question]')) return;
+    const select = event.target;
+    const target = Number(select.value);
+    moveEditorItem(Number(select.dataset.section), Number(select.dataset.moveQuestion),
+      target, editorState.sections[target].questions.length);
+  });
+}
+
 function renderSectionsEditor() {
   const sectionsList = document.getElementById('sectionsList');
   if (!sectionsList || !editorState) return;
@@ -1764,35 +2117,42 @@ function renderSectionsEditor() {
   editorState.sections.forEach((section, sIndex) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'list-item';
+    wrapper.dataset.sectionIndex = sIndex;
     wrapper.innerHTML = `
-      <div class="toolbar" style="justify-content: space-between;">
-        <div>
-          <strong>Section ${sIndex + 1}</strong>
-          <span class="badge">${escapeHtml(section.id)}</span>
-        </div>
-        <div class="toolbar" style="margin:0;">
-          <button type="button" data-action="move-section-up" data-section="${sIndex}" title="Move section up" aria-label="Move section ${sIndex + 1} up">↑</button>
-          <button type="button" data-action="move-section-down" data-section="${sIndex}" title="Move section down" aria-label="Move section ${sIndex + 1} down">↓</button>
-          <button type="button" data-action="delete-section" data-section="${sIndex}" title="Delete section" aria-label="Delete section ${sIndex + 1}">Delete</button>
-        </div>
+      <div class="editor-row-wrap">
+        <span class="drag-handle" draggable="true" title="Drag section" aria-hidden="true">⠿</span>
+        <button type="button" class="editor-row" data-dialog="sectionDialog-${sIndex}" aria-haspopup="dialog">
+        <span class="row-number">Section ${sIndex + 1}</span>
+        <strong>${escapeHtml(section.title || 'Untitled section')}</strong><span class="row-edit">Edit</span>
+      </button>
       </div>
-
-      <div class="inline-grid" style="margin-top:12px;">
-        <div class="form-row">
-          <label for="sectionTitle-${sIndex}">Section title</label>
-          <input type="text" id="sectionTitle-${sIndex}" data-field="section-title" data-section="${sIndex}" value="${escapeHtml(section.title)}" />
+      <dialog class="item-dialog" id="sectionDialog-${sIndex}" aria-labelledby="sectionHeading-${sIndex}">
+        <h3 id="sectionHeading-${sIndex}">Edit section</h3>
+        <div class="inline-grid" style="margin-top:12px;">
+          <div class="form-row">
+            <label for="sectionTitle-${sIndex}">Section title</label>
+            <input type="text" id="sectionTitle-${sIndex}" data-field="section-title" data-section="${sIndex}" value="${escapeHtml(section.title)}" />
+          </div>
+          <div class="form-row">
+            <label for="sectionId-${sIndex}">Identifier</label>
+            <input type="text" id="sectionId-${sIndex}" data-field="section-id" data-section="${sIndex}" value="${escapeHtml(section.id)}" />
+          </div>
         </div>
-        <div class="form-row">
-          <label for="sectionId-${sIndex}">Identifier</label>
-          <input type="text" id="sectionId-${sIndex}" data-field="section-id" data-section="${sIndex}" value="${escapeHtml(section.id)}" />
+
+        <div class="form-row" style="margin-top:12px;">
+          <label for="sectionDescription-${sIndex}">Description</label>
+          <textarea id="sectionDescription-${sIndex}" data-field="section-description" data-section="${sIndex}">${escapeHtml(section.description)}</textarea>
         </div>
-      </div>
 
-      <div class="form-row" style="margin-top:12px;">
-        <label for="sectionDescription-${sIndex}">Description</label>
-        <textarea id="sectionDescription-${sIndex}" data-field="section-description" data-section="${sIndex}">${escapeHtml(section.description)}</textarea>
-      </div>
-
+        <footer class="dialog-actions">
+          <div class="toolbar">
+            <button type="button" data-action="move-section-up" data-section="${sIndex}" ${sIndex === 0 ? 'disabled' : ''} title="Move section up" aria-label="Move section ${sIndex + 1} up">↑</button>
+            <button type="button" data-action="move-section-down" data-section="${sIndex}" ${sIndex === editorState.sections.length - 1 ? 'disabled' : ''} title="Move section down" aria-label="Move section ${sIndex + 1} down">↓</button>
+            <button type="button" data-action="delete-section" data-section="${sIndex}" title="Delete section" aria-label="Delete section ${sIndex + 1}">Delete</button>
+          </div>
+          <button type="button" data-close-dialog>Done</button>
+        </footer>
+      </dialog>
       <div class="list-box" style="margin-top:12px;">
         <div class="toolbar" style="justify-content: space-between;">
           <h4 style="margin:0;">Questions</h4>
@@ -1812,45 +2172,165 @@ function renderSectionsEditor() {
     section.questions.forEach((question, qIndex) => {
       const questionEl = document.createElement('div');
       questionEl.className = 'list-item';
+      questionEl.dataset.questionIndex = qIndex;
       questionEl.innerHTML = `
-        <div class="toolbar" style="justify-content: space-between;">
-          <div>
-            <strong>Question ${qIndex + 1}</strong>
-            <span class="badge">${escapeHtml(question.id)}</span>
-          </div>
-          <div class="toolbar" style="margin:0;">
-            <button type="button" data-action="move-question-up" data-section="${sIndex}" data-question="${qIndex}" title="Move question up" aria-label="Move question ${qIndex + 1} up">↑</button>
-            <button type="button" data-action="move-question-down" data-section="${sIndex}" data-question="${qIndex}" title="Move question down" aria-label="Move question ${qIndex + 1} down">↓</button>
-            <button type="button" data-action="delete-question" data-section="${sIndex}" data-question="${qIndex}" title="Delete question" aria-label="Delete question ${qIndex + 1}">Delete</button>
-          </div>
+        <div class="editor-row-wrap">
+          <span class="drag-handle" draggable="true" title="Drag question" aria-hidden="true">⠿</span>
+          <button type="button" class="editor-row" data-dialog="questionDialog-${sIndex}-${qIndex}" aria-haspopup="dialog">
+          <span class="row-number">Question ${qIndex + 1}</span>
+          <strong>${escapeHtml(question.label || 'Untitled question')}</strong><span class="row-edit">Edit</span>
+        </button>
         </div>
+        <dialog class="item-dialog" id="questionDialog-${sIndex}-${qIndex}" aria-labelledby="questionHeading-${sIndex}-${qIndex}">
+          <h3 id="questionHeading-${sIndex}-${qIndex}">Edit question</h3>
+          <div class="inline-grid" style="margin-top:12px;">
+            <div class="form-row">
+              <label for="questionLabel-${sIndex}-${qIndex}">Label</label>
+              <input type="text" id="questionLabel-${sIndex}-${qIndex}" data-field="question-label" data-section="${sIndex}" data-question="${qIndex}" value="${escapeHtml(question.label)}" />
+            </div>
+            <div class="form-row">
+              <label for="questionId-${sIndex}-${qIndex}">Identifier</label>
+              <input type="text" id="questionId-${sIndex}-${qIndex}" data-field="question-id" data-section="${sIndex}" data-question="${qIndex}" value="${escapeHtml(question.id)}" />
+            </div>
+          </div>
 
-        <div class="inline-grid" style="margin-top:12px;">
-          <div class="form-row">
-            <label for="questionLabel-${sIndex}-${qIndex}">Label</label>
-            <input type="text" id="questionLabel-${sIndex}-${qIndex}" data-field="question-label" data-section="${sIndex}" data-question="${qIndex}" value="${escapeHtml(question.label)}" />
+          <div class="form-row" style="margin-top:12px;">
+            <label for="questionText-${sIndex}-${qIndex}">Question</label>
+            <textarea id="questionText-${sIndex}-${qIndex}" data-field="question-text" data-section="${sIndex}" data-question="${qIndex}">${escapeHtml(question.text)}</textarea>
           </div>
-          <div class="form-row">
-            <label for="questionId-${sIndex}-${qIndex}">Identifier</label>
-            <input type="text" id="questionId-${sIndex}-${qIndex}" data-field="question-id" data-section="${sIndex}" data-question="${qIndex}" value="${escapeHtml(question.id)}" />
+
+          <div class="form-row" style="margin-top:12px;">
+            <label for="questionAnswers-${sIndex}-${qIndex}">Expected answers (one line = one expected point)</label>
+            <textarea id="questionAnswers-${sIndex}-${qIndex}" data-field="question-answers" data-section="${sIndex}" data-question="${qIndex}">${escapeHtml(question.expectedAnswer.join('\n'))}</textarea>
           </div>
-        </div>
-
-        <div class="form-row" style="margin-top:12px;">
-          <label for="questionText-${sIndex}-${qIndex}">Question</label>
-          <textarea id="questionText-${sIndex}-${qIndex}" data-field="question-text" data-section="${sIndex}" data-question="${qIndex}">${escapeHtml(question.text)}</textarea>
-        </div>
-
-        <div class="form-row" style="margin-top:12px;">
-          <label for="questionAnswers-${sIndex}-${qIndex}">Expected answers (one line = one expected point)</label>
-          <textarea id="questionAnswers-${sIndex}-${qIndex}" data-field="question-answers" data-section="${sIndex}" data-question="${qIndex}">${escapeHtml(question.expectedAnswer.join('\n'))}</textarea>
-        </div>
+          ${editorState.sections.length > 1 ? `<label class="form-row move-question">Move to section
+            <select data-move-question="${qIndex}" data-section="${sIndex}">
+              ${editorState.sections.map((entry, index) => `<option value="${index}" ${index === sIndex ? 'selected' : ''}>${index + 1}. ${escapeHtml(entry.title || 'Untitled section')}</option>`).join('')}
+            </select>
+          </label>` : ''}
+          <footer class="dialog-actions">
+            <div class="toolbar">
+              <button type="button" data-action="move-question-up" data-section="${sIndex}" data-question="${qIndex}" ${qIndex === 0 ? 'disabled' : ''} title="Move question up" aria-label="Move question ${qIndex + 1} up">↑</button>
+              <button type="button" data-action="move-question-down" data-section="${sIndex}" data-question="${qIndex}" ${qIndex === section.questions.length - 1 ? 'disabled' : ''} title="Move question down" aria-label="Move question ${qIndex + 1} down">↓</button>
+              <button type="button" data-action="delete-question" data-section="${sIndex}" data-question="${qIndex}" title="Delete question" aria-label="Delete question ${qIndex + 1}">Delete</button>
+            </div>
+            <button type="button" data-close-dialog>Done</button>
+          </footer>
+        </dialog>
       `;
       questionList.appendChild(questionEl);
     });
   });
 
+  sectionsList.querySelectorAll('[data-dialog]').forEach((trigger) => {
+    const dialog = document.getElementById(trigger.dataset.dialog);
+    const title = dialog.querySelector('input');
+    const caption = trigger.querySelector('strong');
+    const fallback = title.dataset.field === 'section-title' ? 'Untitled section' : 'Untitled question';
+    trigger.addEventListener('click', () => dialog.showModal());
+    dialog.querySelector('[data-close-dialog]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      caption.textContent = title.value.trim() || fallback;
+      trigger.focus();
+    });
+  });
   bindDynamicEditorEvents();
+}
+
+/* Update the id inputs and badges in place. A full re-render would move the
+   caret and scroll position for a change the user just made on blur. */
+function syncEditorIdFields() {
+  const sectionsList = document.getElementById('sectionsList');
+  if (!sectionsList || !editorState) return;
+
+  sectionsList.querySelectorAll('[data-field="section-id"]').forEach((input) => {
+    const section = editorState.sections[Number(input.dataset.section)];
+    if (!section) return;
+    input.value = section.id;
+    input.dataset.stableId = section.id;
+  });
+
+  sectionsList.querySelectorAll('[data-field="question-id"]').forEach((input) => {
+    const section = editorState.sections[Number(input.dataset.section)];
+    const question = section && section.questions[Number(input.dataset.question)];
+    if (!question) return;
+    input.value = question.id;
+    input.dataset.stableId = question.id;
+  });
+}
+
+/* Snapshot each rendered question id before normalization. The state already
+   contains the raw text typed on `input`, so `stableId` (captured on focus)
+   is the only reliable source for the id the answer is currently stored under. */
+function captureQuestionIdMoves() {
+  const sectionsList = document.getElementById('sectionsList');
+  const moves = [];
+  if (!sectionsList || !editorState) return moves;
+
+  sectionsList.querySelectorAll('[data-field="question-id"]').forEach((input) => {
+    const section = editorState.sections[Number(input.dataset.section)];
+    const question = section && section.questions[Number(input.dataset.question)];
+    if (!question) return;
+    moves.push({
+      question,
+      oldId: input.dataset.stableId !== undefined ? input.dataset.stableId : question.id
+    });
+  });
+
+  return moves;
+}
+
+/* Move recorded answers with their question when ids change. Every source is
+   staged before any is deleted so an id swap or collision cannot overwrite an
+   answer that is itself being moved. A rename onto an id still owned by a
+   question that is not moving is refused: the old answer is kept rather than
+   silently dropped. */
+function migrateQuestionAnswers(moves) {
+  if (!interviewState || !interviewState.answers || !moves.length) return false;
+
+  let renames = moves.filter((move) => move.oldId && move.oldId !== move.question.id);
+  if (!renames.length) return false;
+
+  const movingOldIds = new Set(renames.map((move) => move.oldId));
+  renames = renames.filter((move) => !interviewState.answers[move.question.id] || movingOldIds.has(move.question.id));
+  if (!renames.length) return false;
+
+  const staged = renames.map((move) => [move.question.id, interviewState.answers[move.oldId]]);
+  renames.forEach((move) => {
+    delete interviewState.answers[move.oldId];
+  });
+
+  let changed = false;
+  staged.forEach(([newId, entry]) => {
+    if (!entry || interviewState.answers[newId]) return;
+    interviewState.answers[newId] = entry;
+    changed = true;
+  });
+
+  if (changed) scheduleSaveInterviewState();
+  return changed;
+}
+
+/* Normalize once the user leaves an id field, or before the questionnaire is
+   used/exported. Returns true when something had to be repaired. */
+function finalizeEditorIds() {
+  const moves = captureQuestionIdMoves();
+  const normalized = normalizeEditorIds();
+  const migrated = migrateQuestionAnswers(moves);
+
+  if (!normalized && !migrated) {
+    /* A valid rename changes no state, but its badge still needs refreshing. */
+    syncEditorIdFields();
+    return false;
+  }
+
+  syncEditorIdFields();
+  persistState();
+  renderPreview();
+  setEditorStatus(migrated && !normalized
+    ? 'Identifier updated. The recorded answer moved with it.'
+    : 'Identifiers normalized: they must be unique and use letters, digits, "-" or "_".');
+  return true;
 }
 
 function bindDynamicEditorEvents() {
@@ -1858,6 +2338,25 @@ function bindDynamicEditorEvents() {
   if (!sectionsList || !editorState) return;
 
   sectionsList.querySelectorAll('[data-field]').forEach((input) => {
+    const isIdField = input.dataset.field === 'section-id' || input.dataset.field === 'question-id';
+    /* IDs are keyed by recorded answers, so remember the value the field had
+       before the user started typing. `input` updates the state on every
+       keystroke; by the time `change` fires, the old id would be gone. */
+    const readCurrentId = () => {
+      const section = editorState.sections[Number(input.dataset.section)];
+      if (!section) return '';
+      if (input.dataset.question === undefined) return section.id;
+      const question = section.questions[Number(input.dataset.question)];
+      return question ? question.id : '';
+    };
+
+    if (isIdField) {
+      input.dataset.stableId = readCurrentId();
+      input.addEventListener('focus', () => {
+        input.dataset.stableId = readCurrentId();
+      });
+    }
+
     input.addEventListener('input', (event) => {
       const field = event.target.dataset.field;
       const sIndex = Number(event.target.dataset.section);
@@ -1885,6 +2384,12 @@ function bindDynamicEditorEvents() {
       renderPreview();
       setEditorStatus('Changes saved.');
     });
+
+    if (isIdField) {
+      input.addEventListener('change', () => {
+        finalizeEditorIds();
+      });
+    }
   });
 
   sectionsList.querySelectorAll('[data-action]').forEach((button) => {
@@ -1904,11 +2409,11 @@ function bindDynamicEditorEvents() {
         }
         editorState.sections.splice(sIndex, 1);
       }
-      if (action === 'move-section-up' && sIndex > 0) {
-        [editorState.sections[sIndex - 1], editorState.sections[sIndex]] = [editorState.sections[sIndex], editorState.sections[sIndex - 1]];
-      }
-      if (action === 'move-section-down' && sIndex < editorState.sections.length - 1) {
-        [editorState.sections[sIndex + 1], editorState.sections[sIndex]] = [editorState.sections[sIndex], editorState.sections[sIndex + 1]];
+      if (action.startsWith('move-')) {
+        const index = qIndex === null ? sIndex : qIndex;
+        const gap = action.endsWith('-up') ? index - 1 : index + 2;
+        moveEditorItem(sIndex, qIndex, sIndex, gap);
+        return;
       }
       if (action === 'add-question') {
         section.questions.push({
@@ -1924,19 +2429,19 @@ function bindDynamicEditorEvents() {
         }
         section.questions.splice(qIndex, 1);
       }
-      if (action === 'move-question-up' && qIndex > 0) {
-        const arr = section.questions;
-        [arr[qIndex - 1], arr[qIndex]] = [arr[qIndex], arr[qIndex - 1]];
-      }
-      if (action === 'move-question-down' && qIndex < section.questions.length - 1) {
-        const arr = section.questions;
-        [arr[qIndex + 1], arr[qIndex]] = [arr[qIndex], arr[qIndex + 1]];
-      }
+
 
       persistState();
       renderSectionsEditor();
       renderPreview();
       setEditorStatus('Structure updated.');
+      if (action === 'add-question') {
+        document.querySelector('[data-dialog="questionDialog-' + sIndex + '-' + (section.questions.length - 1) + '"]').click();
+      } else {
+        const sectionIndex = Math.min(sIndex, editorState.sections.length - 1);
+        const target = document.querySelector('[data-dialog="sectionDialog-' + sectionIndex + '"]');
+        (target || document.getElementById('addSectionBtn')).focus();
+      }
     });
   });
 }
@@ -1955,7 +2460,11 @@ function renderPreview() {
     <div class="list-item">
       <strong>${escapeHtml(editorState.meta.title || 'Untitled')}</strong><br>
       <span class="helper">${escapeHtml(editorState.meta.subtitle || '')}</span>
-      <p style="margin:8px 0 0;">${sectionCount} section(s) · ${questionCount} question(s) · ${totalMax} point(s) max (${maxScore} per question)</p>
+      <dl class="preview-totals">
+        <div><dt>Sections</dt><dd>${sectionCount}</dd></div>
+        <div><dt>Questions</dt><dd>${questionCount}</dd></div>
+        <div><dt>Max points</dt><dd>${totalMax}</dd></div>
+      </dl>
       <p class="helper" style="margin:8px 0 0;">Levels: ${levels.map((level) => escapeHtml(level.label) + ' ≥ ' + level.min + '%').join(' · ')}</p>
     </div>
     ${editorState.sections.map((section) => `
@@ -2037,6 +2546,8 @@ function onInterviewFileSelected() {
     return;
   }
 
+  /* Reset the input so selecting the same file again still fires `change`. */
+  fileInput.value = '';
   readQuestionnaireFile(file);
 }
 
@@ -2050,7 +2561,7 @@ function refreshInterviewView() {
 
   if (!canReplaceAnswers('Rebuilding the scorecard.')) return;
 
-  discardAnswers();
+  discardAnswers({ keepMeta: true });
   buildInterviewUI(editorState);
   interviewDirty = false;
   setLoadStatus(currentQuestionnaireFileName || 'Scorecard rebuilt');
@@ -2065,6 +2576,8 @@ function loadSelectedEditorFile() {
     return;
   }
 
+  /* Same-file reselection must fire again after a failed or cancelled load. */
+  fileInput.value = '';
   readQuestionnaireFile(file);
 }
 
@@ -2072,14 +2585,34 @@ function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = filename || 'download';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  /* Revoking synchronously can cancel the download in some browsers. */
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function safeFilenamePart(value) {
+  return toText(value).trim()
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+function interviewExportBaseName() {
+  const candidate = safeFilenamePart(interviewState && interviewState.candidate);
+  const date = safeFilenamePart(interviewState && interviewState.date) || localIsoDate();
+  return 'interview-recap' + (candidate ? '-' + candidate : '') + '-' + date;
 }
 
 function exportQuestionnaire() {
   try {
     syncEditorMeta();
+    finalizeEditorIds();
     const blob = new Blob([JSON.stringify(editorState, null, 2)], { type: 'application/json' });
     triggerDownload(blob, currentQuestionnaireFileName || 'questionnaire.json');
     setEditorStatus('Questionnaire exported.');
@@ -2093,6 +2626,8 @@ function exportQuestionnaire() {
 /* ------------------------------------------------------------------ */
 
 function setupApp() {
+  setupEditorReordering(document.getElementById('sectionsList'));
+  setupPreferences();
   const openEditorBtn = document.getElementById('openEditorBtn');
   const backToInterviewBtn = document.getElementById('backToInterviewBtn');
   const loadBtn = document.getElementById('loadConfigBtn');
@@ -2117,6 +2652,7 @@ function setupApp() {
   if (backToInterviewBtn) {
     backToInterviewBtn.addEventListener('click', () => {
       syncEditorMeta();
+      finalizeEditorIds();
       flushInterviewState();
       showView('interview');
     });
@@ -2155,6 +2691,7 @@ function setupApp() {
       renderSectionsEditor();
       renderPreview();
       setEditorStatus('Section added.');
+      document.querySelector('[data-dialog="sectionDialog-' + (editorState.sections.length - 1) + '"]').click();
     });
   }
 
@@ -2189,10 +2726,56 @@ function setupApp() {
   window.addEventListener('beforeunload', flushInterviewState);
 
   interviewState = loadInterviewState();
-  editorState = loadPersistedState() || emptyState();
+  const persistedEditorState = loadPersistedState();
+  editorState = persistedEditorState || emptyState();
+  /* Only build the scorecard on boot when there is a saved questionnaire.
+     Otherwise the "Waiting" card stays visible until the user loads or edits. */
+  interviewDirty = Boolean(persistedEditorState);
 
   showView('interview');
   setLoadStatus(currentQuestionnaireFileName || (editorState.sections.length ? 'Questionnaire ready' : 'Select a questionnaire file.'));
 }
 
-window.addEventListener('DOMContentLoaded', setupApp);
+if (typeof window !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', setupApp);
+}
+
+/* The browser loads this file as a classic script. Node only needs the pure
+   helpers for the test suite, so the export block is optional and the DOM boot
+   above is skipped there. */
+if (typeof module === 'object' && module.exports) {
+  module.exports = {
+    STORAGE_KEYS,
+    MAX_SCORE_LIMIT,
+    DEFAULT_MAX_SCORE,
+    DEFAULT_LEVELS,
+    escapeHtml,
+    toText,
+    toStringArray,
+    clampMaxScore,
+    localIsoDate,
+    formatInterviewDate,
+    parseInterviewDate,
+    matchLevelIndex,
+    getLevel,
+    levelBand,
+    defaultLabelFor,
+    normalizeLabels,
+    isGeneratedScoreLabel,
+    labelsForScaleChange,
+    normalizeLevels,
+    sanitizeId,
+    uniqueId,
+    emptyState,
+    normalizeQuestionnaire,
+    emptyInterviewState,
+    groupResponsesBySection,
+    toCsvCell,
+    toCsv,
+    scoreBand,
+    isWeakScore,
+    statusClass,
+    recapRow,
+    gradeDistribution
+  };
+}

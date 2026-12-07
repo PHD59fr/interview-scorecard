@@ -1,0 +1,497 @@
+{
+  "meta": {
+    "title": "DevOps / SRE Engineer Interview",
+    "subtitle": "An assessment tailored to the candidate's technical skills and experience with the tools.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Incorrect",
+      "1": "Partial",
+      "2": "Correct"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Good"
+      },
+      {
+        "min": 50,
+        "label": "Average / needs further discussion"
+      },
+      {
+        "min": 0,
+        "label": "Insufficient"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "linux",
+      "title": "Linux / Systems",
+      "description": "Unix and Linux administration, troubleshooting, hardening, and operations",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Q1 - Linux troubleshooting",
+          "text": "What would you check first when a production Linux server is slow?",
+          "expectedAnswer": [
+            "CPU, memory, swap, disk, and network",
+            "System diagnostic tools",
+            "Log analysis",
+            "A methodical approach"
+          ]
+        },
+        {
+          "id": "q2",
+          "label": "Q2 - Load average",
+          "text": "How do load average, CPU utilization, and I/O wait differ?",
+          "expectedAnswer": [
+            "Load average reflects runnable tasks and tasks in uninterruptible sleep",
+            "CPU utilization is the share of CPU time in use",
+            "I/O wait is CPU time spent idle while I/O is outstanding",
+            "Interpret each metric in context"
+          ]
+        },
+        {
+          "id": "q3",
+          "label": "Q3 - Linux memory",
+          "text": "How would you investigate a memory issue on a Linux server?",
+          "expectedAnswer": [
+            "free, vmstat, top or htop",
+            "RAM, cache, buffers, and swap",
+            "Whether the out-of-memory killer ran",
+            "How the issue relates to the process involved"
+          ]
+        },
+        {
+          "id": "q4",
+          "label": "Q4 - Disk and filesystem",
+          "text": "What would you check when a server reports disk errors or runs out of space?",
+          "expectedAnswer": [
+            "df, du, dmesg, and logs",
+            "Disk capacity and inode usage",
+            "Filesystem or hardware errors",
+            "Cleanup and remediation"
+          ]
+        },
+        {
+          "id": "q5",
+          "label": "Q5 - Linux hardening",
+          "text": "What basic safeguards would you apply to an internet-facing Linux server in production?",
+          "expectedAnswer": [
+            "Keep the system patched",
+            "Harden SSH",
+            "Disable unnecessary services",
+            "Use firewall rules, logging, and least privilege"
+          ]
+        },
+        {
+          "id": "q6",
+          "label": "Q6 - Tier 2 and Tier 3 support",
+          "text": "How would you handle a complex incident in a Tier 2 or Tier 3 support role?",
+          "expectedAnswer": [
+            "Assess the incident and its impact",
+            "Collect logs and metrics",
+            "Diagnose the issue and identify a workaround",
+            "Escalate and communicate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "containers",
+      "title": "Containers / Orchestration",
+      "description": "Docker, Docker Swarm, Kubernetes, and platform operations",
+      "questions": [
+        {
+          "id": "q7",
+          "label": "Q7 - Docker",
+          "text": "What role does Docker play in a modern platform?",
+          "expectedAnswer": [
+            "Packages applications into containers",
+            "Improves portability",
+            "Provides isolation",
+            "Supports deployment"
+          ]
+        },
+        {
+          "id": "q8",
+          "label": "Q8 - Docker, Swarm, and Kubernetes",
+          "text": "How do Docker, Docker Swarm, and Kubernetes differ?",
+          "expectedAnswer": [
+            "Docker runs and packages containers",
+            "Swarm provides straightforward orchestration",
+            "Kubernetes provides more advanced orchestration",
+            "Choose based on requirements and complexity"
+          ]
+        },
+        {
+          "id": "q9",
+          "label": "Q9 - Container incidents",
+          "text": "What problems commonly occur on a production Docker platform?",
+          "expectedAnswer": [
+            "Container crashes",
+            "Insufficient resources",
+            "Networking issues",
+            "Faulty configuration or image"
+          ]
+        },
+        {
+          "id": "q10",
+          "label": "Q10 - Kubernetes objects",
+          "text": "Which Kubernetes objects do you use most often, and what are they for?",
+          "expectedAnswer": [
+            "Pod",
+            "Deployment",
+            "Service",
+            "ConfigMap, Secret, Ingress, and Namespace"
+          ]
+        },
+        {
+          "id": "q11",
+          "label": "Q11 - Pod failures",
+          "text": "A pod fails to start or gets stuck in CrashLoopBackOff. How would you investigate?",
+          "expectedAnswer": [
+            "Inspect the pod description and logs",
+            "Review Kubernetes events",
+            "Check configuration, image, secrets, and probes",
+            "Check available resources and scheduling"
+          ]
+        },
+        {
+          "id": "q12",
+          "label": "Q12 - RBAC",
+          "text": "What is RBAC used for in Kubernetes?",
+          "expectedAnswer": [
+            "Manage permissions",
+            "Apply least privilege",
+            "Separate access between roles",
+            "Protect the cluster"
+          ]
+        },
+        {
+          "id": "q13",
+          "label": "Q13 - Cluster operations",
+          "text": "What would you check before upgrading a Kubernetes cluster?",
+          "expectedAnswer": [
+            "Version compatibility",
+            "Backups and a rollback plan",
+            "Cluster and workload health",
+            "Scheduling the change"
+          ]
+        },
+        {
+          "id": "q14",
+          "label": "Q14 - KaaS / CaaS",
+          "text": "What operational challenges arise in a shared KaaS or CaaS offering?",
+          "expectedAnswer": [
+            "Tenant isolation",
+            "Availability",
+            "Security",
+            "Standardization and support"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "automation",
+      "title": "Automation / Scripting",
+      "description": "Ansible, Python, Bash, and operational automation",
+      "questions": [
+        {
+          "id": "q15",
+          "label": "Q15 - Ansible project structure",
+          "text": "How would you organize an Ansible project?",
+          "expectedAnswer": [
+            "Playbooks",
+            "Roles",
+            "Inventory",
+            "Environment-specific variables"
+          ]
+        },
+        {
+          "id": "q16",
+          "label": "Q16 - Idempotence",
+          "text": "Why is idempotence important when using Ansible?",
+          "expectedAnswer": [
+            "Consistent end state",
+            "Fewer side effects",
+            "Reliable automation",
+            "Ability to rerun safely"
+          ]
+        },
+        {
+          "id": "q17",
+          "label": "Q17 - Ansible use cases",
+          "text": "Which infrastructure tasks would you automate with Ansible?",
+          "expectedAnswer": [
+            "Deployments",
+            "System configuration",
+            "Updates",
+            "Recurring checks"
+          ]
+        },
+        {
+          "id": "q18",
+          "label": "Q18 - Bash or Python",
+          "text": "When would you use Bash, and when would you choose Python?",
+          "expectedAnswer": [
+            "Bash for straightforward shell tasks",
+            "Python for more complex logic",
+            "Consider maintainability",
+            "Choose based on the context"
+          ]
+        },
+        {
+          "id": "q19",
+          "label": "Q19 - Operations scripts",
+          "text": "What should an operations script include to be reliable in production?",
+          "expectedAnswer": [
+            "Error handling",
+            "Clear logs and output",
+            "Configurable parameters",
+            "Readable, robust code"
+          ]
+        },
+        {
+          "id": "q20",
+          "label": "Q20 - Operations automation",
+          "text": "Which routine operations tasks would you automate first?",
+          "expectedAnswer": [
+            "Health checks",
+            "Deployments",
+            "Data collection",
+            "Reporting, cleanup, and simple remediation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cicd",
+      "title": "CI/CD / Git",
+      "description": "Pipelines, Git, GitLab, and repeatable delivery processes",
+      "questions": [
+        {
+          "id": "q21",
+          "label": "Q21 - CI/CD pipeline",
+          "text": "What are the essential components of a reliable CI/CD pipeline?",
+          "expectedAnswer": [
+            "Build and validation",
+            "Tests",
+            "Deployment",
+            "Rollback and traceability"
+          ]
+        },
+        {
+          "id": "q22",
+          "label": "Q22 - Safe deployment",
+          "text": "How would you make a production deployment safer?",
+          "expectedAnswer": [
+            "Validate before releasing to production",
+            "Use automated checks",
+            "Prepare a rollback plan",
+            "Manage the risk"
+          ]
+        },
+        {
+          "id": "q23",
+          "label": "Q23 - Git workflow",
+          "text": "How would you organize a Git workflow for infrastructure projects?",
+          "expectedAnswer": [
+            "A clear branching strategy",
+            "Merge requests",
+            "Code review",
+            "A traceable history"
+          ]
+        },
+        {
+          "id": "q24",
+          "label": "Q24 - GitLab",
+          "text": "How do you use GitLab in containerization or automation projects?",
+          "expectedAnswer": [
+            "Repository management",
+            "CI/CD",
+            "Code review",
+            "Project traceability"
+          ]
+        },
+        {
+          "id": "q25",
+          "label": "Q25 - Secrets and configuration",
+          "text": "How would you separate code, configuration, and secrets in a DevOps project?",
+          "expectedAnswer": [
+            "Keep them clearly separated",
+            "Use dedicated variables or files",
+            "Avoid hard-coded secrets",
+            "Manage secrets securely"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "monitoring",
+      "title": "Monitoring / Observability",
+      "description": "Grafana, infrastructure monitoring, and alerting",
+      "questions": [
+        {
+          "id": "q26",
+          "label": "Q26 - Grafana dashboards",
+          "text": "Which Grafana dashboards would you build to monitor a container platform?",
+          "expectedAnswer": [
+            "CPU, RAM, disk, and network",
+            "Node health",
+            "Pod and container health",
+            "Service availability"
+          ]
+        },
+        {
+          "id": "q27",
+          "label": "Q27 - Alerting",
+          "text": "How would you design useful alerts without generating too much noise?",
+          "expectedAnswer": [
+            "Choose meaningful thresholds",
+            "Reduce false positives",
+            "Set severity levels",
+            "Make alerts actionable"
+          ]
+        },
+        {
+          "id": "q28",
+          "label": "Q28 - Cluster monitoring",
+          "text": "Which signals would tell you quickly that a Kubernetes cluster is degrading?",
+          "expectedAnswer": [
+            "Nodes in NotReady state",
+            "Failing pods",
+            "Increasing latency or resource saturation",
+            "Capacity or availability alerts"
+          ]
+        },
+        {
+          "id": "q29",
+          "label": "Q29 - Reporting",
+          "text": "What do you expect from a dashboard for an operations team?",
+          "expectedAnswer": [
+            "Readability",
+            "Actionable indicators",
+            "Overview with access to detail",
+            "Support for troubleshooting"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "title": "Operations / Incidents / Reliability",
+      "description": "Operations, incidents, maintenance, and customer support",
+      "questions": [
+        {
+          "id": "q30",
+          "label": "Q30 - Critical incident",
+          "text": "What would you do first when a critical production alert fires?",
+          "expectedAnswer": [
+            "Assess the incident",
+            "Measure its impact",
+            "Gather evidence",
+            "Stabilize the service and communicate"
+          ]
+        },
+        {
+          "id": "q31",
+          "label": "Q31 - Prioritization",
+          "text": "How would you prioritize a customer incident, a scheduled task, maintenance, and a new request?",
+          "expectedAnswer": [
+            "Business impact",
+            "Urgency and SLA commitments",
+            "Decide priorities with the team",
+            "Communicate changes to the schedule"
+          ]
+        },
+        {
+          "id": "q32",
+          "label": "Q32 - Production changes",
+          "text": "How would you prepare a technical change in production to reduce risk?",
+          "expectedAnswer": [
+            "Pre-deployment checks",
+            "A deployment plan",
+            "A rollback plan",
+            "Communication and follow-up"
+          ]
+        },
+        {
+          "id": "q33",
+          "label": "Q33 - Postmortem",
+          "text": "What should a useful incident postmortem include?",
+          "expectedAnswer": [
+            "Cause",
+            "Impact",
+            "Timeline",
+            "Corrective actions"
+          ]
+        },
+        {
+          "id": "q34",
+          "label": "Q34 - Customer support",
+          "text": "How would you explain a technical incident to a customer or a non-technical team?",
+          "expectedAnswer": [
+            "Explain it clearly",
+            "Use language suited to the audience",
+            "Describe the impact",
+            "Communicate the action plan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Projects / Ways of Working / Proof of Concept",
+      "description": "Agile practices, collaboration, and technical validation",
+      "questions": [
+        {
+          "id": "q35",
+          "label": "Q35 - Agile teamwork",
+          "text": "How do you work in an Agile team that handles operations alongside project delivery?",
+          "expectedAnswer": [
+            "Prioritization",
+            "Team coordination",
+            "A visible backlog",
+            "Balance incidents with project work"
+          ]
+        },
+        {
+          "id": "q36",
+          "label": "Q36 - Kubernetes proof of concept",
+          "text": "What would you validate in a Kubernetes proof of concept before making it production-ready?",
+          "expectedAnswer": [
+            "Feasibility",
+            "Performance and stability",
+            "Ease of operation",
+            "Readiness for production"
+          ]
+        },
+        {
+          "id": "q37",
+          "label": "Q37 - Raspberry Pi / lab environment",
+          "text": "What are the benefits of using a lab environment or Raspberry Pis to validate an architecture?",
+          "expectedAnswer": [
+            "Low-cost prototyping",
+            "Technical validation",
+            "Learning and experimentation",
+            "Understanding the limitations"
+          ]
+        },
+        {
+          "id": "q38",
+          "label": "Q38 - DevOps and SRE",
+          "text": "How do you distinguish a DevOps approach from an SRE approach?",
+          "expectedAnswer": [
+            "DevOps focuses on culture, collaboration, and automation",
+            "SRE focuses on reliability, operations, and service objectives",
+            "The approaches complement each other",
+            "Both consider production"
+          ]
+        }
+      ]
+    }
+  ]
+}

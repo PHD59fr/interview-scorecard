@@ -1,0 +1,14 @@
+# Local questionnaire data (may contain internal context)
+interview-config.local.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Test and coverage artifacts
+node_modules/
+coverage/
