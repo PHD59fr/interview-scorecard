@@ -1,0 +1,117 @@
+{
+  "meta": {
+    "title": "Évaluation rapide en service client",
+    "subtitle": "Évaluation courte de la communication, de la résolution de problèmes, du professionnalisme et de la relation client",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Incorrect",
+      "1": "Partiel",
+      "2": "Correct"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Bon"
+      },
+      {
+        "min": 50,
+        "label": "Moyen / à approfondir"
+      },
+      {
+        "min": 0,
+        "label": "Insuffisant"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "communication",
+      "title": "Communication",
+      "description": "Clarté, écoute et échanges avec les clients",
+      "questions": [
+        {
+          "id": "q1",
+          "label": "Q1 - Écoute active",
+          "text": "Pourquoi l’écoute active est-elle importante lors d’un échange avec un client ?",
+          "expectedAnswer": [
+            "Bien comprendre le client",
+            "Éviter les malentendus",
+            "Instaurer la confiance",
+            "Répondre de façon adaptée"
+          ]
+        },
+        {
+          "id": "q2",
+          "label": "Q2 - Communication claire",
+          "text": "Comment expliquerais-tu un problème à un client de manière simple et professionnelle ?",
+          "expectedAnswer": [
+            "Employer des mots clairs",
+            "Éviter le jargon",
+            "Rester courtois",
+            "Expliquer les prochaines étapes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "problem-solving",
+      "title": "Résolution de problèmes",
+      "description": "Prise en charge des problèmes et recherche de solutions",
+      "questions": [
+        {
+          "id": "q3",
+          "label": "Q3 - Gestion des réclamations",
+          "text": "Que fais-tu en premier face à un client mécontent ou qui exprime une réclamation ?",
+          "expectedAnswer": [
+            "Rester calme",
+            "Écouter attentivement",
+            "Reconnaître le problème",
+            "Chercher une solution"
+          ]
+        },
+        {
+          "id": "q4",
+          "label": "Q4 - Recherche d’une solution",
+          "text": "Qu’est-ce qu’une bonne solution au problème d’un client ?",
+          "expectedAnswer": [
+            "Répondre au problème rencontré",
+            "Proposer une solution réaliste",
+            "L’expliquer clairement",
+            "La mettre en œuvre dans un délai adapté"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "professionalism",
+      "title": "Professionnalisme",
+      "description": "Attitude, comportement et sens des responsabilités",
+      "questions": [
+        {
+          "id": "q5",
+          "label": "Q5 - Attitude professionnelle",
+          "text": "Que signifie le professionnalisme dans un poste en contact avec la clientèle ?",
+          "expectedAnswer": [
+            "Adopter une attitude respectueuse",
+            "Être ponctuel",
+            "Communiquer avec courtoisie",
+            "Assumer ses responsabilités"
+          ]
+        },
+        {
+          "id": "q6",
+          "label": "Q6 - Gestion de la pression",
+          "text": "Comment restes-tu professionnel dans une situation de travail stressante ?",
+          "expectedAnswer": [
+            "Garder son calme",
+            "Prioriser les tâches",
+            "Communiquer clairement",
+            "Se concentrer sur les solutions"
+          ]
+        }
+      ]
+    }
+  ]
+}

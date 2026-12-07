@@ -1,206 +1,146 @@
-# 🚀 Interview Scorecard
+# 📋 Interview Scorecard
 
-A modern lightweight web app to **create, run, and export interview questionnaires** with scoring, recruiter notes, domain-based evaluation, and CSV recap export.
+Interview Scorecard is a browser-based application for building questionnaires, conducting structured interviews, and exporting scored summaries.
 
----
+Built with HTML, CSS and JavaScript, it runs without a backend or build step. The current questionnaire, interview and preferences are stored in the browser. The interface is available in English and French; example questionnaires are available in both languages too.
 
-## ✨ Overview
+## Quick start
 
-**Interview Scorecard** helps recruiters, hiring managers, and tech leads structure interviews with a reusable questionnaire system.
+Clone the repository:
 
-It provides:
-
-- a **questionnaire editor**
-- a **live interview scoring interface**
-- a **domain-based summary**
-- a **score overview** (overall level + radar by domain)
-- a **weak point overview**
-- a **CSV export** for HR or hiring follow-up
-
-This project is built with plain **HTML, CSS, and JavaScript**, with no framework
-and no build step. The only external code is the charting library, and it is
-optional: it is fetched from a CDN on demand, and the app is fully usable if it
-never arrives.
-
----
-
-## 🧩 Features
-
-- 📂 Load questionnaires from JSON files
-- 🛠️ Create and edit questionnaires directly in the browser
-- 📝 Add recruiter notes during interviews
-- ✅ Score each answer on a configurable scale (`maxScorePerQuestion`)
-- 📊 View:
-  - total score
-  - completion rate
-  - levels by domain
-  - weak points
-- 📈 Score overview: overall level, and a radar of the score per domain
-- 🟢🟡🔴 Coloured status column in the recap, driven by the score
-- 📤 Export interview results to CSV, with candidate / interviewer / date header
-- 💾 Persist questionnaire **and recorded answers** in `localStorage`
-- 🧯 Repair malformed questionnaires on load instead of failing
-- 👀 Live preview in editor mode
-- 🌙 Clean dark UI
-- 📱 Responsive layout
-
----
-
-## 📸 Main Capabilities
-
-### Interview mode
-Run a questionnaire during a candidate interview and evaluate each answer in real time.
-
-### Score overview
-Below the scorecard, the overall verdict sits next to a radar of the score per
-domain:
-
-* the **overall level** is the headline: the rate obtained on the questionnaire
-  and the matching level, coloured with the same rule as the question borders.
-  "Pending" means nothing has been rated yet, as opposed to having rated zero
-  everywhere;
-* the **radar** has one axis per domain, showing the percentage obtained on each
-  one. The points follow the level thresholds declared in
-  `grading.globalLevels`, and hovering an axis shows the exact score and level.
-  With fewer than three domains a radar is meaningless, so it is dropped and the
-  verdict is shown on its own.
-
-Both read the exact same aggregated result as the summary sidebar and the CSV
-export, so they cannot drift apart, and they update as you score.
-
-The verdict does not depend on the chart library: the library is only fetched
-for the radar, and the level is readable even when the CDN never answers.
-
-### Editor mode
-Create or update a questionnaire structure with:
-- sections
-- questions
-- expected answers
-- labels
-- overall-level thresholds and labels
-- descriptions
-
-### Export
-Generate:
-- a **JSON questionnaire file**
-- a **CSV interview summary** ready to share with HR or managers
-
----
-
-## 🗂️ Project Structure
-
-```text
-.
-├── index.html     # Main application layout
-├── styles.css     # UI styling and responsive layout
-├── app.js         # Application logic, editor, scoring, export
-├── interview-config-sample.json   # Template questionnaire
-├── interview-config.local.json    # Your working questionnaire (git-ignored)
-├── .gitignore
-└── LICENSE
+```bash
+git clone https://github.com/PHD59fr/interview-scorecard.git
+cd interview-scorecard
 ```
 
----
+Double-click `index.html` to open it in your browser, then:
 
-## ⚙️ Tech Stack
+1. Open **Menu → Examples** to load a questionnaire in the interface language, or choose **Open questionnaire editor** to build your own. You can also open a questionnaire from a JSON file.
+2. Enter the candidate, interviewer and interview date, then rate questions and add notes.
+3. Review the summary and export it as CSV, JSON or an A4 PDF. To keep the interview editable, choose **Menu → Saved interviews** and save it to the archive.
 
-* **HTML5**
-* **CSS3**
-* **Vanilla JavaScript**
-* **Chart.js 4.5.1** (MIT), loaded from jsDelivr at runtime for the charts only
+No application dependencies, build step or local web server are needed.
 
-No bundler.
-No framework.
-No backend required.
-
-### About the charting library
-
-The charts are the one thing this project does not ship itself. Chart.js is
-pinned to `4.5.1` and pulled from `cdn.jsdelivr.net` **after** the scorecard is
-already interactive, so:
-
-* a slow, proxied or unreachable CDN never delays an interview;
-* if the fetch fails, a warning is logged in the console and the chart card
-  simply does not appear — scoring, notes, export and persistence are untouched;
-* nothing is written to disk and there is no `node_modules`, so the project
-  stays a plain folder you can copy around.
-
-To go fully offline, download that one file and point `CHART_CDN_URL` at the
-local path in `app.js`.
-
----
-
-## ▶️ Getting Started
-
-### Run locally
-
-Serve the folder with a lightweight HTTP server:
+Alternatively, you can serve the files locally with Python:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open:
-
-```text
-http://localhost:8000
-```
-
-Opening `index.html` directly with `file://` also works in most browsers, but
-reading a local questionnaire through the File API is unreliable there, so the
-HTTP server is the recommended path.
-
-### Your working questionnaire
-
-`interview-config.local.json` is the file you edit day to day. It is
-git-ignored on purpose: it usually carries internal context and you do not
-want it committed by accident. Copy `interview-config-sample.json` to
-`interview-config.local.json` to start a new one.
-
-`localStorage` is per browser and per origin, so a questionnaire saved in one
-browser does not show up in another.
+Then open [http://localhost:8000](http://localhost:8000). Any other static HTTP server can also be used.
 
 ---
 
-## 🧪 Questionnaire Format
+## ✨ Key Concept - Reusable Questionnaires, Local Interviews
 
-The app uses a JSON-based questionnaire structure.
+A questionnaire defines the sections, questions, expected answers and scoring scale. Import it from JSON or build it in the editor, then use it to run an interview. Export the questionnaire to reuse it and export the results to keep or share the interview summary.
 
-### Example
+The current interview is saved automatically in the browser. The archive keeps named copies you can restore later. Use a JSON backup to move an interview to another browser or device.
+
+---
+
+## 🔍 Features Overview
+
+### 📝 Build a questionnaire
+
+| Feature | Description |
+| --- | --- |
+| Editor and preview | Edit the title, subtitle, sections, questions and expected answer points alongside a preview. |
+| Scoring settings | Set the maximum score per question from 1 to 10, labels for each rating and percentage thresholds for overall levels. |
+| Organize questions | Drag sections and questions to reorder them or move questions between sections; the editing dialog also provides move controls. |
+| Safe editing | Undo/redo, duplicate sections and questions, search the editor and see validation warnings before exporting. |
+| Import and export | Import a questionnaire from JSON and export the edited structure for reuse. |
+| Stable identifiers | Unique section and question IDs associate saved answers with questions; the editor preserves answers when a question ID is renamed. |
+
+### 🎯 Conduct and review an interview
+
+| Feature | Description |
+| --- | --- |
+| Interview details | Record the candidate, interviewer and interview date. |
+| Ratings and notes | Rate each question, add notes and expand expected answers when needed. |
+| Live summary | Review completion, domain scores and weak points; domain names link to their sections. |
+| Score overview | See the overall level, ratings breakdown and a radar chart when at least three domains contain questions. |
+| Preferences | Choose a light or dark theme, the interface language, a date format and whether to remember the CSV separator. |
+| N/A answers | Mark a question as not applicable: it is excluded from the score denominator instead of counting as zero. |
+| Filters and shortcuts | Show all, unrated, weak or N/A questions, and press 0-9 to rate the focused question. |
+| Saved interviews | Open the archive from **Menu** to save a named copy, load a previous interview, or export or delete an archived copy. |
+| Browser persistence | Restore the current questionnaire, answers and preferences in the same browser and origin. |
+
+### 📤 Export results
+
+| Format | Contents |
+| --- | --- |
+| CSV summary | Interview details, overall and domain scores, question statuses and notes; choose a comma or semicolon separator, optionally remembered. |
+| JSON summary | The scored result as structured JSON, for reuse in another tool. |
+| JSON backup | The questionnaire and interview data together. Export and import these files from **Saved interviews** to resume an interview. |
+| Print / PDF | An A4 report with scores, ratings breakdown, weak points and question recap. Use the browser print dialog to print or save as PDF. |
+| Questionnaire JSON | The reusable questionnaire structure, exported from the editor. |
+
+The print report includes a ratings doughnut and, with at least three domains with applicable questions, a radar chart. These charts work offline. The A4 preview keeps each report section together when it fits on one page. Longer sections repeat their heading across pages, with at least two rows in the final part whenever they fit together.
+
+---
+
+## 📚 Example Questionnaires
+
+| Questionnaire | French | English |
+| --- | --- | --- |
+| Customer service | [FR](examples/customer-service.fr.json) | [EN](examples/customer-service.en.json) |
+| DevOps / SRE | [FR](examples/devops-sre.fr.json) | [EN](examples/devops-sre.en.json) |
+| Software QA | [FR](examples/software-qa.fr.json) | [EN](examples/software-qa.en.json) |
+| Data analyst | [FR](examples/data-analyst.fr.json) | [EN](examples/data-analyst.en.json) |
+| Project manager | [FR](examples/project-manager.fr.json) | [EN](examples/project-manager.en.json) |
+| Accountant | [FR](examples/accountant.fr.json) | [EN](examples/accountant.en.json) |
+
+Use **Menu → Examples** for quick loading, or open either language version from the files above. Export any edits from the questionnaire editor to keep a reusable copy.
+
+---
+
+## Scoring and interview reset
+
+Each question is rated from zero to `meta.maxScorePerQuestion`, or marked **N/A**. The overall percentage uses the maximum score for all questions that are not N/A, including those not yet rated. N/A questions are excluded from the denominator and from weak points. The overall level remains pending until at least one question is rated.
+
+`grading.globalLevels` defines the minimum percentage for each level; a level starting at 0% is retained. Question colours reflect the score relative to the scale. Questions scoring at or below half of the maximum appear as weak points.
+
+**Rebuild scorecard** asks for confirmation before clearing recorded scores and notes. It keeps the candidate, interviewer and date. Loading another questionnaire or creating a new one starts a fresh interview.
+
+---
+
+## 📄 Questionnaire Format
+
+A questionnaire contains metadata, grading settings and sections. Each section contains questions with unique identifiers, labels, question text and expected answer points:
 
 ```json
 {
   "meta": {
-    "title": "Linux Systems & DevOps Engineer Interview",
-    "subtitle": "Evaluation questionnaire for recruiter or tech lead",
+    "title": "Technical interview",
+    "subtitle": "Systems fundamentals",
     "maxScorePerQuestion": 2
   },
   "grading": {
     "labels": {
-      "2": "Correct",
+      "0": "Incorrect",
       "1": "Partial",
-      "0": "Incorrect"
+      "2": "Correct"
     },
     "globalLevels": [
       { "min": 70, "label": "Good" },
-      { "min": 50, "label": "Average / needs improvement" },
+      { "min": 50, "label": "Needs improvement" },
       { "min": 0, "label": "Insufficient" }
     ]
   },
   "sections": [
     {
-      "id": "section-linux",
-      "title": "Linux",
-      "description": "Core Linux administration questions",
+      "id": "systems",
+      "title": "Systems",
+      "description": "Core concepts",
       "questions": [
         {
-          "id": "q-linux-1",
-          "label": "Linux fundamentals",
+          "id": "process-thread",
+          "label": "Processes and threads",
           "text": "Explain the difference between a process and a thread.",
           "expectedAnswer": [
             "A process has its own memory space",
-            "Threads share the same process memory",
-            "Threads are lighter than processes"
+            "Threads share their process memory"
           ]
         }
       ]
@@ -209,206 +149,66 @@ The app uses a JSON-based questionnaire structure.
 }
 ```
 
-### Scoring scale
 
-`meta.maxScorePerQuestion` drives the whole scoring model:
-
-* every question gets one rating button per score from `maxScorePerQuestion`
-  down to `0`;
-* `grading.labels` must provide a label for each score in that range
-  (`"0"` … `"N"`). Missing ones receive an explicit default label with its
-  score, such as `Very good (4/5)`;
-* totals are `questionCount * maxScorePerQuestion`, so the value displayed
-  next to the score always matches the buttons on screen.
-
-The accepted range is `1` to `10`; anything outside is clamped. It is editable
-from the questionnaire editor ("Max score per question") and can be changed
-between two interviews.
-
-`grading.globalLevels` maps a percentage to a level. Thresholds are matched by
-value, not by position, so the order in the file does not matter, and a level
-covering `0` is always guaranteed. The editor lets you add or remove levels and
-change their labels and minimum percentages; the 0% level itself is retained.
-
-### Colour bands and weak points
-
-A rated question gets a coloured border on its card, on thirds of the scale so
-it reads the same whatever `maxScorePerQuestion` is:
-
-| Band | Condition | Colour |
-| --- | --- | --- |
-| bad | `0`, or up to a third of the scale | red |
-| mid | the middle third | yellow |
-| good | two thirds of the scale or more | green |
-
-On the default `0`-`2` scale that means `Incorrect` is red, `Partiel` is yellow
-and `Correct` is green.
-
-Weak points (the list in the summary sidebar) use a **separate** rule: anything
-at or below half the scale is listed. A partial answer is therefore yellow but
-still worth raising in the debrief — the border answers "how did the answer go",
-the list answers "what should we discuss".
-
-Section and question `id` values must be unique: they are the keys used to
-restore recorded answers. Duplicates are automatically suffixed on load so two
-questions can never share a score.
-
-The recap table's **Status** column is tinted from the score itself, not from the
-label wording: `Incorrect` red, `Partiel` yellow, `Correct` green on the default
-0-2 scale. Renaming or translating `grading.labels` therefore never changes the
-colours. Unrated questions get a neutral grey cell.
+The editor can generate this format. See the [examples directory](examples/) for complete questionnaires. Section and question identifiers must be unique.
 
 ---
 
-## 🧠 How It Works
+## 🔐 Storage and Offline Use
 
-### 1. Load or create a questionnaire
+The current questionnaire, answers, interview details and preferences are saved in `localStorage` for the current browser and origin. Named archives use IndexedDB. **Menu → Settings → Clear local data** resets the current interview and preferences. Named archives can be removed individually in **Saved interviews**. Export a JSON backup before clearing site data through the browser.
 
-You can either:
+The interactive web charts use Chart.js 4.5.1, loaded on demand from jsDelivr. Scoring, notes, summaries and exports remain available if it cannot be loaded; report charts work offline. For a fully local setup, provide a local Chart.js file and update `CHART_CDN_URL` in `js/charts.js`.
 
-* import an existing JSON questionnaire
-* create a new one from the built-in editor
-
-### 2. Run the interview
-
-For each question, the interviewer can:
-
-* assign a score
-* add notes
-* review expected answers
-
-### 3. Review the summary
-
-The app computes:
-
-* total score
-* completion ratio
-* overall level
-* levels by domain
-* weak areas
-* the score overview charts
-
-### 4. Export results
-
-Export a CSV summary including:
-
-* questionnaire metadata
-* overall evaluation
-* domain breakdown
-* question-by-question notes
+When served over HTTP(S), a service worker caches the app shell so the application keeps working offline; Chart.js is cached after its first successful load. Opening `index.html` directly from disk still works, without the service worker.
 
 ---
 
-## 💾 Local Persistence
+## 🛠️ Development
 
-Two independent states are kept in `localStorage`:
+Node.js 20 or newer is used for the test suite and tooling. No framework or build step is required:
 
-```text
-app.interview.config     # the questionnaire being edited
-app.interview.filename   # its source filename
-app.interview.answers    # recorded scores, notes and interview metadata
+```bash
+npm test              # unit tests (Node.js test runner)
+npm run test:coverage # unit tests with coverage
+npm run lint          # syntax check of every script
 ```
 
-The questionnaire is saved on every editor change. Scores, notes, candidate,
-interviewer and date are saved while you interview, and restored when you
-switch views or reopen the app. Answers belonging to questions that no longer
-exist are dropped, so a stale entry can never reach an export.
+For browser tests, install Playwright's dependencies and Chromium:
 
-Use **Rebuild scorecard** to re-render the scorecard from the current
-questionnaire; it asks for confirmation and clears recorded answers first.
-Loading a different questionnaire does the same.
+```bash
+npm install
+npx playwright install chromium
+npm run test:dom
+```
 
-Clearing browser storage, or using a different browser or a different origin
-(`localhost` vs `127.0.0.1`), starts from a clean state. Export the CSV before
-you rely on anything being kept.
+The unit tests run in GitHub Actions on Node.js 20, 22 and 24. The browser tests run in Chromium with Playwright.
 
----
+### GitHub Pages
 
-## 📤 Exported Data
+Before the first deployment, open the repository's [Pages settings](https://github.com/PHD59fr/interview-scorecard/settings/pages). Under **Build and deployment**, set **Source** to **GitHub Actions**. Then run **deploy-pages** from the **Actions** tab or push to `master`. If `actions/configure-pages` returns **Get Pages site failed (404)**, check that Pages is enabled and that this source is selected.
 
-### Questionnaire export
-
-The editor exports the full questionnaire as a formatted JSON file. The
-filename is the one the questionnaire was loaded from, so re-exporting
-overwrites your source file after a confirmation from the browser.
-
-### Interview export
-
-The interview view exports a CSV file containing:
-
-* questionnaire title and subtitle
-* candidate, interviewer and interview date
-* export timestamp
-* overall score, rate and level
-* per-domain summary
-* a recap of every question: label, question text, domain, status, points and
-  recruiter notes
-
-The separator is selectable (`;` for Excel FR/DE, `,` for Excel US/UK) and is
-also declared in a `sep=` header line. The file is UTF-8 with a BOM and CRLF
-line endings.
-
-Cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed
-with a quote, so a note is never executed as a spreadsheet formula when HR
-opens the file.
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Application layout |
+| `styles.css`, `workspace-menu.css`, `history-dialog.css` | Responsive styles for the app, menu and archive |
+| `js/core.js` | Pure helpers: dates, levels, scoring, CSV, questionnaire normalization |
+| `js/i18n.js` | English/French UI translations |
+| `js/storage.js` | Preferences, localStorage persistence and status helpers |
+| `js/charts.js` | Optional Chart.js loading and theme colours |
+| `js/scorecard.js` | Scorecard, charts and PDF report |
+| `js/editor.js` | Questionnaire editor, undo/redo and validation |
+| `js/history.js` | Saved interviews (IndexedDB) and JSON export/import |
+| `js/boot.js` | View switching, file loading and application boot |
+| `sw.js`, `manifest.webmanifest` | Offline service worker and installable PWA metadata |
+| `icons/` | Application icons |
+| `examples/` | French and English questionnaires |
+| `js/examples-data.js` | Bundled examples for quick loading, including when opening the app from disk; regenerate with `node scripts/update-examples.js` after editing examples |
+| `tests/` | Node.js unit tests and Playwright browser tests |
+| `.github/workflows/` | Continuous integration and GitHub Pages deployment |
 
 ---
 
-## 🎨 UI Highlights
+## 📜 License
 
-* modern dark theme
-* sticky summary sidebar
-* clear score visualization
-* radar overview, coloured from the questionnaire's own level thresholds
-* section-level scoring
-* weak point detection, on its own half-marks threshold
-* recap table whose Status column is tinted per answer
-* editor live preview
-* responsive layout for smaller screens
-
----
-
-## 🔍 Current Scope
-
-This project is ideal for:
-
-* technical interviews
-* recruiter screening
-* hiring scorecards
-* structured candidate evaluations
-* internal interview templates
-
----
-
-## 🛣️ Possible Improvements
-
-* visible autosave indicator
-* import validation report (today repairs are silent)
-* duplicate question inside a section
-* import/export history
-* multi-language UI
-* PDF export
-* several interview sessions per questionnaire
-* weighted scoring per section
-* a test suite in the repo (today: manual QA only)
-* authentication and backend persistence
-
----
-
-## 📄 License
-
-You can release this project under the **MIT License** if you want to keep it open and reusable.
-
----
-
-## 🤝 Contributing
-
-Contributions, improvements, and UI enhancements are welcome.
-
-You can contribute by:
-
-* improving the questionnaire editor
-* enhancing exports
-* adding validation
-* refining the user experience
-* extending the scoring model
+[MIT](LICENSE)

@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "title": "Software QA Interview",
+    "subtitle": "Assess test design, defect management, and preparation for a production release.",
+    "maxScorePerQuestion": 3
+  },
+  "grading": {
+    "labels": {
+      "0": "Insufficient",
+      "1": "Needs further discussion",
+      "2": "Satisfactory",
+      "3": "Very satisfactory"
+    },
+    "globalLevels": [
+      {
+        "min": 80,
+        "label": "Very satisfactory"
+      },
+      {
+        "min": 60,
+        "label": "Satisfactory"
+      },
+      {
+        "min": 35,
+        "label": "Needs further discussion"
+      },
+      {
+        "min": 0,
+        "label": "Insufficient"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "test-design",
+      "title": "Test design",
+      "description": "Turn a business rule into test cases with observable outcomes.",
+      "questions": [
+        {
+          "id": "booking-boundaries",
+          "label": "Boundary values",
+          "text": "A form accepts 1 to 5 participants. Which cases would you test first?",
+          "expectedAnswer": [
+            "Test 0, 1, 5 and 6 participants",
+            "State the expected result for each value",
+            "Check what happens when the field is empty or the value is not a whole number"
+          ]
+        },
+        {
+          "id": "discount-rules",
+          "label": "Combined rules",
+          "text": "A discount depends on the cart total and the customer's status. How would you organize the test cases?",
+          "expectedAnswer": [
+            "List the combinations in a decision table",
+            "Cover values at and around the threshold",
+            "Check the final amount for each combination"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "defect-management",
+      "title": "Defect management",
+      "description": "Make defects reproducible and provide the information needed to decide what to do.",
+      "questions": [
+        {
+          "id": "defect-report",
+          "label": "Reproducible defect report",
+          "text": "A booking appears twice after confirmation. What would you include in the ticket?",
+          "expectedAnswer": [
+            "Specify the version, environment and starting data",
+            "Describe the steps, actual result and expected result",
+            "State how often it happens and how it affects users"
+          ]
+        },
+        {
+          "id": "intermittent-defect",
+          "label": "Intermittent defect",
+          "text": "The team cannot reproduce a reported defect. How would you continue the investigation?",
+          "expectedAnswer": [
+            "Collect the time of occurrence, context and relevant data",
+            "Compare versions, environments and execution conditions",
+            "Document your observations and attempts to reproduce the defect"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "release-readiness",
+      "title": "Release readiness",
+      "description": "Prioritize test coverage and communicate risks.",
+      "questions": [
+        {
+          "id": "focused-regression",
+          "label": "Targeted regression testing",
+          "text": "The shipping fee calculation changes and testing time is limited. What would you check first?",
+          "expectedAnswer": [
+            "Cover the usual purchase flow and the affected variants",
+            "Check errors and edge cases around the changed rules",
+            "Report any deferred tests and the associated risk"
+          ]
+        },
+        {
+          "id": "release-summary",
+          "label": "Release test summary",
+          "text": "How would you present test results to the team before the production release?",
+          "expectedAnswer": [
+            "Summarize what was tested and the results",
+            "Present open defects and their consequences",
+            "Explain what remains untested and give a release recommendation"
+          ]
+        }
+      ]
+    }
+  ]
+}

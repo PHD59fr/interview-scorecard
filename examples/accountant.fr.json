@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Entretien comptable",
+    "subtitle": "Entretien structuré autour de situations pratiques et du jugement professionnel.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Insuffisant",
+      "1": "Partiel",
+      "2": "Satisfaisant"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Satisfaisant"
+      },
+      {
+        "min": 50,
+        "label": "À approfondir"
+      },
+      {
+        "min": 0,
+        "label": "Insuffisant"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "accounting",
+      "title": "Principes comptables",
+      "description": "",
+      "questions": [
+        {
+          "id": "reconcile",
+          "label": "Rapprochement",
+          "text": "Comment analyserais-tu un écart lors d’un rapprochement bancaire ?",
+          "expectedAnswer": [
+            "Comparer les opérations et les dates",
+            "Rechercher les écritures manquantes ou en double",
+            "Documenter et corriger les écarts validés"
+          ]
+        },
+        {
+          "id": "accrual",
+          "label": "Rattachement des charges",
+          "text": "Une prestation est reçue avant la clôture mais la facture arrive après. Comment abordes-tu la clôture ?",
+          "expectedAnswer": [
+            "Identifier la période concernée par la prestation",
+            "Estimer et comptabiliser la charge à payer adaptée",
+            "Rapprocher l’écriture de la facture reçue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "title": "Contrôles",
+      "description": "",
+      "questions": [
+        {
+          "id": "invoice",
+          "label": "Contrôle des factures",
+          "text": "Que vérifierais-tu avant de traiter une facture fournisseur ?",
+          "expectedAnswer": [
+            "Contrôler le fournisseur et les informations de facturation",
+            "Rapprocher les justificatifs et la validation",
+            "Rechercher les doublons et vérifier l’imputation"
+          ]
+        },
+        {
+          "id": "discrepancy",
+          "label": "Anomalie",
+          "text": "Tu remarques une écriture inhabituelle juste avant la clôture. Que fais-tu ?",
+          "expectedAnswer": [
+            "Examiner les justificatifs et la validation",
+            "Échanger avec la personne responsable",
+            "Documenter la conclusion et toute correction"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "communication",
+      "title": "Communication",
+      "description": "",
+      "questions": [
+        {
+          "id": "deadline",
+          "label": "Échéances concurrentes",
+          "text": "Comment gères-tu plusieurs demandes urgentes en clôture mensuelle ?",
+          "expectedAnswer": [
+            "Évaluer les délais et leurs conséquences",
+            "Convenir des priorités avec les collègues concernés",
+            "Communiquer les risques suffisamment tôt"
+          ]
+        },
+        {
+          "id": "explain",
+          "label": "Explication d’un écart",
+          "text": "Comment expliquerais-tu un écart budgétaire à une personne non spécialiste de la finance ?",
+          "expectedAnswer": [
+            "Présenter l’écart simplement",
+            "Expliquer les causes principales et les incertitudes",
+            "Discuter des conséquences et prochaines étapes"
+          ]
+        }
+      ]
+    }
+  ]
+}

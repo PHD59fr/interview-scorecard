@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Entretien analyste de données",
+    "subtitle": "Entretien structuré autour de situations pratiques et du jugement professionnel.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Insuffisant",
+      "1": "Partiel",
+      "2": "Satisfaisant"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Satisfaisant"
+      },
+      {
+        "min": 50,
+        "label": "À approfondir"
+      },
+      {
+        "min": 0,
+        "label": "Insuffisant"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "analysis",
+      "title": "Analyse",
+      "description": "",
+      "questions": [
+        {
+          "id": "metrics",
+          "label": "Choix des indicateurs",
+          "text": "Comment mesurerais-tu la réussite d’un nouveau parcours d’intégration ?",
+          "expectedAnswer": [
+            "Définir l’objectif et une référence",
+            "Choisir des indicateurs d’adoption et de finalisation",
+            "Segmenter les résultats et identifier les facteurs de confusion"
+          ]
+        },
+        {
+          "id": "quality",
+          "label": "Qualité des données",
+          "text": "Un tableau de bord affiche soudain deux fois plus de clients. Comment enquêterais-tu ?",
+          "expectedAnswer": [
+            "Vérifier les sources et les changements de rafraîchissement",
+            "Chercher des doublons ou une multiplication lors des jointures",
+            "Comparer les volumes à chaque transformation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "statistics",
+      "title": "Raisonnement statistique",
+      "description": "",
+      "questions": [
+        {
+          "id": "experiment",
+          "label": "Conception d’une expérience",
+          "text": "Comment évaluerais-tu l’effet d’une modification de page de paiement ?",
+          "expectedAnswer": [
+            "Définir un résultat principal et des groupes de comparaison",
+            "Estimer la taille d’échantillon et la durée",
+            "Vérifier la répartition aléatoire et interpréter l’incertitude"
+          ]
+        },
+        {
+          "id": "bias",
+          "label": "Biais d’échantillonnage",
+          "text": "Que vérifierais-tu avant de conclure à partir d’une enquête client facultative ?",
+          "expectedAnswer": [
+            "Évaluer le taux de réponse et la représentativité",
+            "Comparer les répondants à la population cible",
+            "Expliquer les limites"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "communication",
+      "title": "Communication",
+      "description": "",
+      "questions": [
+        {
+          "id": "recommendation",
+          "label": "Présentation des résultats",
+          "text": "Comment présenterais-tu une analyse au résultat incertain à une personne responsable produit ?",
+          "expectedAnswer": [
+            "Rappeler la question et le résultat",
+            "Expliquer l’incertitude et les limites",
+            "Proposer une prochaine étape proportionnée"
+          ]
+        },
+        {
+          "id": "request",
+          "label": "Clarification d’une demande",
+          "text": "Une partie prenante demande toutes les données disponibles. Comment clarifierais-tu sa demande ?",
+          "expectedAnswer": [
+            "Demander quelle décision doit être prise et par qui",
+            "Convenir du périmètre et des définitions",
+            "Proposer un livrable adapté"
+          ]
+        }
+      ]
+    }
+  ]
+}

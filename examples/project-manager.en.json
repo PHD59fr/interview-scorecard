@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Project Manager interview",
+    "subtitle": "Structured interview covering practical scenarios and professional judgment.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Insufficient",
+      "1": "Partial",
+      "2": "Satisfactory"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Satisfactory"
+      },
+      {
+        "min": 50,
+        "label": "Needs further discussion"
+      },
+      {
+        "min": 0,
+        "label": "Insufficient"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "planning",
+      "title": "Planning",
+      "description": "",
+      "questions": [
+        {
+          "id": "scope",
+          "label": "Defining scope",
+          "text": "How do you turn a broad request into an actionable project plan?",
+          "expectedAnswer": [
+            "Clarify objectives and stakeholders",
+            "Define deliverables and acceptance criteria",
+            "Identify dependencies and milestones"
+          ]
+        },
+        {
+          "id": "estimate",
+          "label": "Estimation",
+          "text": "How would you build a schedule when estimates are uncertain?",
+          "expectedAnswer": [
+            "Involve the people doing the work",
+            "Identify assumptions and dependencies",
+            "Use ranges and revisit the plan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Delivery",
+      "description": "",
+      "questions": [
+        {
+          "id": "delay",
+          "label": "Handling delays",
+          "text": "A dependency threatens a milestone. What do you do?",
+          "expectedAnswer": [
+            "Assess impact and options",
+            "Discuss trade-offs with stakeholders",
+            "Update the plan and communicate decisions"
+          ]
+        },
+        {
+          "id": "change",
+          "label": "Change in scope",
+          "text": "How would you handle a major new request during delivery?",
+          "expectedAnswer": [
+            "Clarify the need",
+            "Assess impact on scope, time and resources",
+            "Agree on a decision and update the plan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "collaboration",
+      "title": "Collaboration",
+      "description": "",
+      "questions": [
+        {
+          "id": "conflict",
+          "label": "Resolving disagreement",
+          "text": "Two stakeholders disagree on priorities. How would you proceed?",
+          "expectedAnswer": [
+            "Understand each perspective",
+            "Compare priorities against objectives and constraints",
+            "Document the decision and owner"
+          ]
+        },
+        {
+          "id": "status",
+          "label": "Project reporting",
+          "text": "What would you include in a concise project status update?",
+          "expectedAnswer": [
+            "Progress against milestones",
+            "Risks, blockers and decisions needed",
+            "Next actions and owners"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Entretien chef de projet",
+    "subtitle": "Entretien structuré autour de situations pratiques et du jugement professionnel.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Insuffisant",
+      "1": "Partiel",
+      "2": "Satisfaisant"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Satisfaisant"
+      },
+      {
+        "min": 50,
+        "label": "À approfondir"
+      },
+      {
+        "min": 0,
+        "label": "Insuffisant"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "planning",
+      "title": "Planification",
+      "description": "",
+      "questions": [
+        {
+          "id": "scope",
+          "label": "Définition du périmètre",
+          "text": "Comment transformes-tu une demande générale en plan de projet opérationnel ?",
+          "expectedAnswer": [
+            "Clarifier les objectifs et les parties prenantes",
+            "Définir les livrables et leurs critères d’acceptation",
+            "Identifier les dépendances et les jalons"
+          ]
+        },
+        {
+          "id": "estimate",
+          "label": "Estimation",
+          "text": "Comment construirais-tu un planning lorsque les estimations sont incertaines ?",
+          "expectedAnswer": [
+            "Associer les personnes qui réalisent le travail",
+            "Identifier les hypothèses et dépendances",
+            "Utiliser des fourchettes et réviser le plan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Réalisation",
+      "description": "",
+      "questions": [
+        {
+          "id": "delay",
+          "label": "Gestion des retards",
+          "text": "Une dépendance menace un jalon. Que fais-tu ?",
+          "expectedAnswer": [
+            "Évaluer les conséquences et les options",
+            "Discuter des arbitrages avec les parties prenantes",
+            "Mettre à jour le plan et communiquer les décisions"
+          ]
+        },
+        {
+          "id": "change",
+          "label": "Changement de périmètre",
+          "text": "Comment gérerais-tu une demande importante en cours de réalisation ?",
+          "expectedAnswer": [
+            "Clarifier le besoin",
+            "Évaluer l’effet sur le périmètre, le délai et les ressources",
+            "Faire valider une décision et actualiser le plan"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "collaboration",
+      "title": "Collaboration",
+      "description": "",
+      "questions": [
+        {
+          "id": "conflict",
+          "label": "Résolution d’un désaccord",
+          "text": "Deux parties prenantes ne s’accordent pas sur les priorités. Comment procèdes-tu ?",
+          "expectedAnswer": [
+            "Comprendre chaque point de vue",
+            "Comparer les priorités aux objectifs et contraintes",
+            "Documenter la décision et son responsable"
+          ]
+        },
+        {
+          "id": "status",
+          "label": "Suivi de projet",
+          "text": "Que mettrais-tu dans un point d’avancement concis ?",
+          "expectedAnswer": [
+            "Avancement par rapport aux jalons",
+            "Risques, blocages et décisions attendues",
+            "Prochaines actions et responsables"
+          ]
+        }
+      ]
+    }
+  ]
+}

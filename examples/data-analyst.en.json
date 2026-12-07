@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "title": "Data Analyst interview",
+    "subtitle": "Structured interview covering practical scenarios and professional judgment.",
+    "maxScorePerQuestion": 2
+  },
+  "grading": {
+    "labels": {
+      "0": "Insufficient",
+      "1": "Partial",
+      "2": "Satisfactory"
+    },
+    "globalLevels": [
+      {
+        "min": 70,
+        "label": "Satisfactory"
+      },
+      {
+        "min": 50,
+        "label": "Needs further discussion"
+      },
+      {
+        "min": 0,
+        "label": "Insufficient"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "analysis",
+      "title": "Analysis",
+      "description": "",
+      "questions": [
+        {
+          "id": "metrics",
+          "label": "Choosing metrics",
+          "text": "How would you measure whether a new onboarding flow is successful?",
+          "expectedAnswer": [
+            "Define the goal and a baseline",
+            "Choose adoption and completion metrics",
+            "Segment results and identify possible confounders"
+          ]
+        },
+        {
+          "id": "quality",
+          "label": "Data quality",
+          "text": "A dashboard suddenly shows twice as many customers. How would you investigate?",
+          "expectedAnswer": [
+            "Check source and refresh changes",
+            "Look for duplicate rows or join multiplication",
+            "Compare counts at each transformation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "statistics",
+      "title": "Statistical reasoning",
+      "description": "",
+      "questions": [
+        {
+          "id": "experiment",
+          "label": "Experiment design",
+          "text": "How would you assess the effect of a change to a checkout page?",
+          "expectedAnswer": [
+            "Define a primary outcome and comparison groups",
+            "Consider sample size and test duration",
+            "Check randomization and interpret uncertainty"
+          ]
+        },
+        {
+          "id": "bias",
+          "label": "Sampling bias",
+          "text": "What would you check before drawing conclusions from an optional customer survey?",
+          "expectedAnswer": [
+            "Assess response rate and representation",
+            "Compare respondents with the target population",
+            "Explain limitations"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "communication",
+      "title": "Communication",
+      "description": "",
+      "questions": [
+        {
+          "id": "recommendation",
+          "label": "Presenting findings",
+          "text": "How would you present an analysis with an uncertain result to a product manager?",
+          "expectedAnswer": [
+            "State the question and result",
+            "Explain uncertainty and limitations",
+            "Offer a proportionate next step"
+          ]
+        },
+        {
+          "id": "request",
+          "label": "Clarifying a request",
+          "text": "A stakeholder asks for all available data. How would you clarify the request?",
+          "expectedAnswer": [
+            "Ask about the decision and audience",
+            "Agree on scope and definitions",
+            "Propose a useful deliverable"
+          ]
+        }
+      ]
+    }
+  ]
+}

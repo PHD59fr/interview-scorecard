@@ -3,103 +3,238 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Create, run and export structured interview questionnaires with scoring, notes and a printable summary." />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0d1420" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Interview Scorecard" />
+  <meta property="og:description" content="Create, run and export structured interview questionnaires with scoring, notes and a printable summary." />
   <title>Interview Scorecard</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1420'/%3E%3Cpath d='M18 34l9 9 19-22' fill='none' stroke='%2338bdf8' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css?v=20261208-improvements" />
+  <link rel="stylesheet" href="./workspace-menu.css" />
+  <link rel="stylesheet" href="./history-dialog.css" />
 </head>
 <body>
+  <a class="skip-link" href="#interviewView" data-i18n="Skip to content">Skip to content</a>
   <div class="container">
-    <header class="hero">
-      <div class="toolbar" style="justify-content: space-between;">
-        <div>
-          <h1 style="margin:0 0 8px 0;">Interview Scorecard</h1>
-          <p style="margin:0;">Load a questionnaire, run the interview, then export a summary that can be shared with HR.</p>
+    <header class="hero app-header">
+      <h1>Interview Scorecard</h1>
+      <details class="workspace-menu" id="examplesMenu">
+        <summary><span data-i18n="Menu">Menu</span></summary>
+        <div class="workspace-menu-panel">
+          <div class="workspace-menu-actions">
+            <button id="openEditorBtn" type="button" data-i18n="Open questionnaire editor">Open questionnaire editor</button>
+            <button id="backToInterviewBtn" type="button" class="hidden" data-i18n="Back to questionnaire">Back to questionnaire</button>
+            <button id="openHistoryBtn" type="button" aria-haspopup="dialog" data-i18n="Saved interviews">Saved interviews</button>
+            <button id="openPreferencesBtn" type="button" aria-haspopup="dialog" data-i18n="Settings">Settings</button>
+          </div>
+          <div class="workspace-menu-examples" role="group" aria-labelledby="workspaceExamplesLabel">
+            <p id="workspaceExamplesLabel" data-i18n="Examples">Examples</p>
+            <button type="button" data-example="accountant" data-i18n="Accountant">Accountant</button>
+            <button type="button" data-example="customer-service" data-i18n="Customer service">Customer service</button>
+            <button type="button" data-example="data-analyst" data-i18n="Data analyst">Data analyst</button>
+            <button type="button" data-example="devops-sre" data-i18n="DevOps / SRE">DevOps / SRE</button>
+            <button type="button" data-example="project-manager" data-i18n="Project manager">Project manager</button>
+            <button type="button" data-example="software-qa" data-i18n="Software QA">Software QA</button>
+          </div>
         </div>
-        <div class="toolbar" style="margin:0;">
-          <button id="openEditorBtn" type="button">Open questionnaire editor</button>
-          <button id="backToInterviewBtn" type="button" style="display:none;">Back to questionnaire</button>
-        </div>
-      </div>
+      </details>
     </header>
 
+    <div id="storageWarning" role="alert" hidden>
+      <div class="storage-warning">
+        <p data-i18n="Browser storage is unavailable. Changes will not be saved after you leave this page. Export your questionnaire and results before closing.">Browser storage is unavailable. Changes will not be saved after you leave this page. Export your questionnaire and results before closing.</p>
+        <button id="dismissStorageWarning" type="button" data-i18n="Dismiss">Dismiss</button>
+      </div>
+    </div>
+
+    <dialog id="preferencesDialog" class="preferences-dialog" aria-labelledby="preferencesTitle">
+      <form method="dialog">
+        <h2 id="preferencesTitle" data-i18n="Settings">Settings</h2>
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="themePreference" data-i18n="Theme">Theme</label>
+            <select id="themePreference">
+              <option value="dark" data-i18n="Dark">Dark</option>
+              <option value="light" data-i18n="Light">Light</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="languagePreference" data-i18n="Language">Language</label>
+            <select id="languagePreference">
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="dateFormatPreference" data-i18n="Date format in exports">Date format in exports</label>
+            <select id="dateFormatPreference">
+              <option value="DD-MM-YYYY">DD-MM-YYYY</option>
+              <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="csvSeparatorPreference" data-i18n="CSV separator">CSV separator</label>
+            <select id="csvSeparatorPreference">
+              <option value="" data-i18n="Ask each time">Ask each time</option>
+              <option value=";" data-i18n="Semicolon (;)">Semicolon (;)</option>
+              <option value="," data-i18n="Comma (,)">Comma (,)</option>
+            </select>
+          </div>
+        </div>
+        <div class="preferences-actions">
+          <button id="clearDataBtn" type="button" class="danger" data-i18n="Clear local data">Clear local data</button>
+        </div>
+        <p id="preferencesStatus" class="helper" role="status"></p>
+        <button type="submit" data-i18n="Done">Done</button>
+      </form>
+    </dialog>
+
+    <dialog id="historyDialog" class="history-dialog" aria-labelledby="historyTitle" aria-describedby="historyDescription">
+      <header class="history-header">
+        <div>
+          <h2 id="historyTitle" data-i18n="Saved interviews">Saved interviews</h2>
+          <p id="historyDescription" data-i18n="Interviews are saved in this browser.">Interviews are saved in this browser.</p>
+        </div>
+        <form method="dialog">
+          <button id="closeHistoryBtn" type="submit" class="history-close" autofocus aria-label="Dismiss" data-i18n-aria-label="Dismiss">×</button>
+        </form>
+      </header>
+      <div class="history-body">
+        <form method="dialog" class="history-save" id="historySaveForm" aria-labelledby="historySaveTitle">
+          <h3 id="historySaveTitle" data-i18n="Current interview">Current interview</h3>
+          <div class="form-row">
+            <label for="historyName" data-i18n="Archive name">Archive name</label>
+            <input type="text" id="historyName" autocomplete="off" />
+          </div>
+          <button id="saveHistoryBtn" type="submit" class="history-primary" data-i18n="Save interview">Save interview</button>
+        </form>
+        <section class="history-archive" aria-labelledby="historyArchiveTitle">
+          <h3 id="historyArchiveTitle" data-i18n="Archive">Archive</h3>
+          <ul id="historyList" class="history-list"></ul>
+        </section>
+        <p id="historyStatus" class="history-status" role="status"></p>
+      </div>
+      <footer class="history-footer">
+        <span data-i18n="JSON backup">JSON backup</span>
+        <div class="history-transfer">
+          <label class="editor-import">
+            <span data-i18n="Import">Import</span>
+            <input type="file" id="importStateInput" accept=".json,application/json" aria-label="Import data (JSON)" data-i18n-aria-label="Import data (JSON)" />
+          </label>
+          <button id="exportStateBtn" type="button" aria-label="Export current data (JSON)" data-i18n-aria-label="Export current data (JSON)" data-i18n="Export current interview">Export current interview</button>
+        </div>
+      </footer>
+    </dialog>
+
     <div id="interviewView">
-      <div class="toolbar">
-        <input type="file" id="configFileInput" accept=".json,application/json" />
-        <button id="loadConfigBtn" type="button">Rebuild scorecard</button>
-        <span class="muted" id="loadStatus"></span>
+      <div class="toolbar scorecard-files">
+        <input type="file" id="configFileInput" accept=".json,application/json" data-i18n-aria-label="Questionnaire JSON file" aria-label="Questionnaire JSON file" />
+        <button id="loadConfigBtn" type="button" data-i18n="Rebuild scorecard">Rebuild scorecard</button>
+        <span class="muted" id="loadStatus" role="status" aria-live="polite"></span>
       </div>
 
       <div id="app">
         <div class="card">
-          <h2>Waiting</h2>
-          <p>Select a questionnaire file — it will load automatically.</p>
+          <h2 data-i18n="Start an interview">Start an interview</h2>
+          <p data-i18n="Choose a questionnaire file above or create one in the editor.">Choose a questionnaire file above or create one in the editor.</p>
         </div>
       </div>
     </div>
 
-    <div id="editorView" style="display:none;">
+    <div id="editorView" class="hidden">
+      <header class="editor-heading">
+        <h2 data-i18n="Questionnaire editor">Questionnaire editor</h2>
+        <div class="toolbar">
+          <button id="undoBtn" type="button" title="Undo" aria-label="Undo" data-i18n-title="Undo" disabled>↶ <span data-i18n="Undo">Undo</span></button>
+          <button id="redoBtn" type="button" title="Redo" aria-label="Redo" data-i18n-title="Redo" disabled>↷ <span data-i18n="Redo">Redo</span></button>
+          <button id="newQuestionnaireBtn" type="button" data-i18n="New questionnaire">New questionnaire</button>
+          <label class="editor-import"><span data-i18n="Import JSON">Import JSON</span><input type="file" id="fileInput" accept=".json,application/json" /></label>
+          <button id="exportBtn" type="button" data-i18n="Export JSON">Export JSON</button>
+        </div>
+      </header>
       <div class="editor-grid">
-        <section class="card">
-          <h2>Questionnaire editor</h2>
-
-          <div class="toolbar">
-            <input type="file" id="fileInput" accept=".json,application/json" />
-            <button id="newQuestionnaireBtn" type="button">New questionnaire</button>
-            <button id="exportBtn" type="button">Export questionnaire</button>
-          </div>
-
+        <section class="card editor-fields" aria-label="Questionnaire settings and sections">
+          <h3 data-i18n="Questionnaire details">Questionnaire details</h3>
           <div class="form-grid">
             <div class="form-row">
-              <label for="titleInput">Title</label>
-              <input type="text" id="titleInput" placeholder="E.g. Linux Systems & DevOps Engineer Interview" />
+              <label for="titleInput" data-i18n="Title">Title</label>
+              <input type="text" id="titleInput" placeholder="E.g. Linux Systems &amp; DevOps Engineer Interview" />
             </div>
 
             <div class="form-row">
-              <label for="subtitleInput">Subtitle</label>
+              <label for="subtitleInput" data-i18n="Subtitle">Subtitle</label>
               <textarea id="subtitleInput" placeholder="E.g. Evaluation questionnaire for recruiter or tech lead"></textarea>
             </div>
 
-            <div class="form-row">
-              <label for="maxScoreInput">Max score per question</label>
-              <input type="number" id="maxScoreInput" min="1" max="10" step="1" />
-              <div class="helper">Between 1 and 10. Rating buttons and score totals are derived from this value.</div>
-            </div>
+            <details class="editor-scoring">
+              <summary data-i18n="Scoring settings">Scoring settings</summary>
+              <div class="form-grid">
+                <div class="form-row">
+                  <label for="maxScoreInput" data-i18n="Max score per question">Max score per question</label>
+                  <input type="number" id="maxScoreInput" min="1" max="10" step="1" />
+                  <div class="helper" data-i18n="Between 1 and 10. Rating buttons and score totals are derived from this value.">Between 1 and 10. Rating buttons and score totals are derived from this value.</div>
+                </div>
 
-            <div class="list-box">
-              <h3 style="margin:0 0 6px;">Scoring labels</h3>
-              <div class="helper">These values are saved in <code>grading.labels</code> in the questionnaire JSON.</div>
-              <div id="gradingLabelsEditor" class="grading-labels-grid"></div>
-            </div>
+                <div class="list-box">
+                  <h3 class="inline-heading" data-i18n="Scoring labels">Scoring labels</h3>
+                  <div class="helper" data-i18n="Choose the label shown for each score.">Choose the label shown for each score.</div>
+                  <div id="gradingLabelsEditor" class="grading-labels-grid"></div>
+                </div>
 
-            <div class="list-box">
-              <div class="toolbar" style="justify-content: space-between;">
-                <h3 style="margin:0;">Overall levels</h3>
-                <button id="addGlobalLevelBtn" type="button">Add level</button>
+                <div class="list-box">
+                  <div class="toolbar toolbar-between">
+                    <h3 class="inline-heading" data-i18n="Overall levels">Overall levels</h3>
+                    <button id="addGlobalLevelBtn" type="button" data-i18n="Add level">Add level</button>
+                  </div>
+                  <div class="helper" data-i18n="Set the minimum percentage and label for each overall level. The 0% level is always kept.">Set the minimum percentage and label for each overall level. The 0% level is always kept.</div>
+                  <div id="globalLevelsEditor" class="global-levels-editor"></div>
+                </div>
+
               </div>
-              <div class="helper">Set the minimum percentage and label for each overall level. The 0% level is always kept.</div>
-              <div id="globalLevelsEditor" class="global-levels-editor"></div>
-            </div>
+            </details>
 
-            <div class="list-box">
-              <div class="toolbar" style="justify-content: space-between;">
-                <h3 style="margin:0;">Sections</h3>
-                <button id="addSectionBtn" type="button">Add section</button>
+            <div class="editor-sections">
+              <div class="toolbar toolbar-between">
+                <h3 class="inline-heading" data-i18n="Sections">Sections</h3>
+                <button id="addSectionBtn" type="button" data-i18n="Add section">Add section</button>
+              </div>
+              <div class="form-row editor-search">
+                <label for="editorSearch" class="visually-hidden" data-i18n="Search sections and questions">Search sections and questions</label>
+                <input type="search" id="editorSearch" placeholder="Search sections and questions" data-i18n-placeholder="Search sections and questions" />
               </div>
               <div id="sectionsList" class="field-grid"></div>
             </div>
           </div>
 
-          <div id="editorStatus" class="status">Ready.</div>
+          <div id="editorStatus" class="status" role="status" aria-live="polite" data-i18n="Ready.">Ready.</div>
         </section>
 
-        <section class="card preview">
-          <h2>Preview</h2>
+        <section class="card preview" aria-labelledby="previewTitle">
+          <h2 id="previewTitle" data-i18n="Preview">Preview</h2>
           <div id="preview"></div>
         </section>
       </div>
     </div>
+    <footer class="app-footer">
+      <a href="https://github.com/PHD59fr/interview-scorecard" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.65 7.65 0 0 1 8 3.86c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>PHD59fr/interview-scorecard</span></a>
+    </footer>
   </div>
 
-  <!-- Bump this version when deploying app.js so cached copies are bypassed. -->
-  <script src="./app.js?v=20261020-tooltip-1"></script>
+  <noscript><p class="noscript">Interview Scorecard needs JavaScript to run. Enable it in your browser and reload the page.</p></noscript>
+
+  <!-- Bump this version when deploying the scripts so cached copies are bypassed. -->
+  <script src="./js/core.js?v=20261208-improvements"></script>
+  <script src="./js/i18n.js?v=20261208-improvements"></script>
+  <script src="./js/storage.js?v=20261208-improvements"></script>
+  <script src="./js/charts.js?v=20261208-improvements"></script>
+  <script src="./js/scorecard.js?v=20261208-improvements"></script>
+  <script src="./js/editor.js?v=20261208-improvements"></script>
+  <script src="./js/history.js?v=20261208-improvements"></script>
+  <script src="./js/examples-data.js?v=20261208-improvements"></script>
+  <script src="./js/boot.js?v=20261208-improvements"></script>
 </body>
 </html>

@@ -1,0 +1,104 @@
+{
+  "meta": {
+    "title": "Entretien QA logiciel",
+    "subtitle": "Évaluer la conception des tests, le suivi des anomalies et la préparation d’une mise en production.",
+    "maxScorePerQuestion": 3
+  },
+  "grading": {
+    "labels": {
+      "0": "Insuffisant",
+      "1": "À approfondir",
+      "2": "Satisfaisant",
+      "3": "Très satisfaisant"
+    },
+    "globalLevels": [
+      { "min": 80, "label": "Très satisfaisant" },
+      { "min": 60, "label": "Satisfaisant" },
+      { "min": 35, "label": "À approfondir" },
+      { "min": 0, "label": "Insuffisant" }
+    ]
+  },
+  "sections": [
+    {
+      "id": "test-design",
+      "title": "Conception des tests",
+      "description": "Passer d’une règle métier à des cas de test observables.",
+      "questions": [
+        {
+          "id": "booking-boundaries",
+          "label": "Valeurs limites",
+          "text": "Un formulaire accepte de 1 à 5 participants. Quels cas testes-tu en priorité ?",
+          "expectedAnswer": [
+            "Tester 0, 1, 5 et 6 participants",
+            "Préciser le résultat attendu pour chaque valeur",
+            "Vérifier le comportement avec un champ vide ou une valeur non entière"
+          ]
+        },
+        {
+          "id": "discount-rules",
+          "label": "Règles combinées",
+          "text": "Une remise dépend du montant du panier et du statut du client. Comment organises-tu les cas de test ?",
+          "expectedAnswer": [
+            "Lister les combinaisons dans une table de décision",
+            "Couvrir les valeurs situées au seuil et autour du seuil",
+            "Vérifier le montant final pour chaque combinaison"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "defect-management",
+      "title": "Suivi des anomalies",
+      "description": "Rendre une anomalie reproductible et utile à la décision.",
+      "questions": [
+        {
+          "id": "defect-report",
+          "label": "Signalement reproductible",
+          "text": "Une réservation apparaît deux fois après validation. Que mets-tu dans le ticket ?",
+          "expectedAnswer": [
+            "Indiquer la version, l’environnement et les données de départ",
+            "Décrire les étapes, le résultat observé et le résultat attendu",
+            "Préciser la fréquence et l’impact pour l’utilisateur"
+          ]
+        },
+        {
+          "id": "intermittent-defect",
+          "label": "Anomalie intermittente",
+          "text": "L’équipe ne parvient pas à reproduire une anomalie signalée. Comment poursuis-tu l’investigation ?",
+          "expectedAnswer": [
+            "Recueillir l’heure, le contexte et les données utiles",
+            "Comparer les versions, les environnements et les conditions d’exécution",
+            "Documenter les observations et les tentatives de reproduction"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "release-readiness",
+      "title": "Préparation d’une livraison",
+      "description": "Prioriser la couverture et communiquer les risques.",
+      "questions": [
+        {
+          "id": "focused-regression",
+          "label": "Régression ciblée",
+          "text": "Le calcul des frais de livraison change et le délai de test est court. Que contrôles-tu en premier ?",
+          "expectedAnswer": [
+            "Couvrir le parcours d’achat courant et les variantes affectées",
+            "Vérifier les erreurs et les cas limites autour des règles modifiées",
+            "Signaler les cas reportés et le risque associé"
+          ]
+        },
+        {
+          "id": "release-summary",
+          "label": "Bilan de validation",
+          "text": "Comment présentes-tu à l’équipe les résultats des tests avant la mise en production ?",
+          "expectedAnswer": [
+            "Résumer le périmètre couvert et les résultats des tests",
+            "Présenter les anomalies ouvertes et leurs conséquences",
+            "Expliciter les zones non couvertes et la recommandation de livraison"
+          ]
+        }
+      ]
+    }
+  ]
+}
