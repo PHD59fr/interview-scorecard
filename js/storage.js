@@ -2,7 +2,8 @@ const STORAGE_KEYS = {
   config: 'app.interview.config',
   filename: 'app.interview.filename',
   answers: 'app.interview.answers',
-  preferences: 'app.interview.preferences'
+  preferences: 'app.interview.preferences',
+  baseline: 'app.interview.baseline'
 };
 
 const DEFAULT_PREFERENCES = {
@@ -33,6 +34,7 @@ let interviewDirty = false;
 let saveTimer = null;
 let persistTimer = null;
 let previewTimer = null;
+let questionnaireBaseline = '';
 
 /* ------------------------------------------------------------------ */
 /* Storage                                                             */
@@ -268,12 +270,13 @@ function scheduleSaveInterviewState() {
   }, 250);
 }
 
-/* Called before any rebuild so a pending debounce can't lose the last keystrokes. */
+/* Called before any rebuild so a pending debounce can't lose the last keystrokes.
+   Writes only when something is pending: an idle tab closing must not overwrite
+   what another tab has saved since. */
 function flushInterviewState() {
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-  }
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
   saveInterviewState();
 }
 
@@ -293,18 +296,19 @@ function discardAnswers(options = {}) {
   }
 
   interviewState = next;
+  questionFilter = 'all';
   saveInterviewState();
+}
+
+function isRecordedAnswer(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  const scored = entry.score !== null && entry.score !== undefined;
+  return scored || entry.na === true || toText(entry.notes).trim() !== '';
 }
 
 function countAnswers() {
   if (!interviewState || !interviewState.answers) return 0;
-
-  return Object.keys(interviewState.answers).filter((key) => {
-    const entry = interviewState.answers[key];
-    if (!entry || typeof entry !== 'object') return false;
-    const scored = entry.score !== null && entry.score !== undefined;
-    return scored || entry.na === true || toText(entry.notes).trim() !== '';
-  }).length;
+  return Object.values(interviewState.answers).filter(isRecordedAnswer).length;
 }
 
 function canReplaceAnswers(reason) {
@@ -315,6 +319,38 @@ function canReplaceAnswers(reason) {
     t('{count} answered question(s) are recorded.', { count: answered }) + '\n\n' +
     reason + '\n\n' + t('Recorded answers will be cleared. Continue?')
   );
+}
+
+function questionnaireFingerprint(questionnaire) {
+  return JSON.stringify(normalizeQuestionnaire(questionnaire));
+}
+
+/* Called whenever the questionnaire exists somewhere else: just loaded from a
+   source, or just exported. */
+function markQuestionnaireClean() {
+  questionnaireBaseline = questionnaireFingerprint(editorState);
+  writeStorage(STORAGE_KEYS.baseline, questionnaireBaseline);
+}
+
+function hasUnexportedChanges() {
+  if (!editorState) return false;
+  const current = questionnaireFingerprint(editorState);
+  return current !== questionnaireBaseline && current !== questionnaireFingerprint(emptyState());
+}
+
+function canDiscardQuestionnaireEdits() {
+  return !hasUnexportedChanges()
+    || window.confirm(t('The current questionnaire has changes that were not exported. They will be lost. Continue?'));
+}
+
+/* With recorded answers, canReplaceAnswers already asks. */
+function canClearNames() {
+  if (countAnswers() || !(interviewState?.candidate || interviewState?.interviewer)) return true;
+  return window.confirm(t('The candidate and interviewer names will be cleared. Continue?'));
+}
+
+function canReplaceQuestionnaire(reason) {
+  return canDiscardQuestionnaireEdits() && canClearNames() && canReplaceAnswers(reason);
 }
 
 /* Drops answers for questions that no longer exist, so a stale localStorage
@@ -350,6 +386,7 @@ function clearLocalData() {
   });
   editorState = emptyState();
   currentQuestionnaireFileName = '';
+  questionnaireBaseline = '';
   interviewState = emptyInterviewState();
   interviewDirty = false;
   preferences = defaultPreferences();

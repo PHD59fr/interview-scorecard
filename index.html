@@ -13,7 +13,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1420'/%3E%3Cpath d='M18 34l9 9 19-22' fill='none' stroke='%2338bdf8' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261208-improvements" />
+  <link rel="stylesheet" href="./styles.css?v=20261208-bugfix" />
   <link rel="stylesheet" href="./workspace-menu.css" />
   <link rel="stylesheet" href="./history-dialog.css" />
 </head>
@@ -130,6 +130,17 @@
       </footer>
     </dialog>
 
+    <dialog id="replaceHistoryDialog" class="csv-separator-dialog" aria-labelledby="replaceHistoryMessage">
+      <form method="dialog">
+        <p id="replaceHistoryMessage"></p>
+        <div class="csv-separator-actions">
+          <button value="replace" data-i18n="Replace">Replace</button>
+          <button value="keep" data-i18n="Keep both">Keep both</button>
+        </div>
+        <button class="dialog-cancel" value="cancel" autofocus data-i18n="Cancel">Cancel</button>
+      </form>
+    </dialog>
+
     <div id="interviewView">
       <div class="toolbar scorecard-files">
         <input type="file" id="configFileInput" accept=".json,application/json" data-i18n-aria-label="Questionnaire JSON file" aria-label="Questionnaire JSON file" />
@@ -149,25 +160,25 @@
       <header class="editor-heading">
         <h2 data-i18n="Questionnaire editor">Questionnaire editor</h2>
         <div class="toolbar">
-          <button id="undoBtn" type="button" title="Undo" aria-label="Undo" data-i18n-title="Undo" disabled>↶ <span data-i18n="Undo">Undo</span></button>
-          <button id="redoBtn" type="button" title="Redo" aria-label="Redo" data-i18n-title="Redo" disabled>↷ <span data-i18n="Redo">Redo</span></button>
+          <button id="undoBtn" type="button" title="Undo" aria-label="Undo" data-i18n-aria-label="Undo" data-i18n-title="Undo" disabled>↶ <span data-i18n="Undo">Undo</span></button>
+          <button id="redoBtn" type="button" title="Redo" aria-label="Redo" data-i18n-aria-label="Redo" data-i18n-title="Redo" disabled>↷ <span data-i18n="Redo">Redo</span></button>
           <button id="newQuestionnaireBtn" type="button" data-i18n="New questionnaire">New questionnaire</button>
           <label class="editor-import"><span data-i18n="Import JSON">Import JSON</span><input type="file" id="fileInput" accept=".json,application/json" /></label>
           <button id="exportBtn" type="button" data-i18n="Export JSON">Export JSON</button>
         </div>
       </header>
       <div class="editor-grid">
-        <section class="card editor-fields" aria-label="Questionnaire settings and sections">
+        <section class="card editor-fields" aria-label="Questionnaire settings and sections" data-i18n-aria-label="Questionnaire settings and sections">
           <h3 data-i18n="Questionnaire details">Questionnaire details</h3>
           <div class="form-grid">
             <div class="form-row">
               <label for="titleInput" data-i18n="Title">Title</label>
-              <input type="text" id="titleInput" placeholder="E.g. Linux Systems &amp; DevOps Engineer Interview" />
+              <input type="text" id="titleInput" placeholder="E.g. Linux Systems &amp; DevOps Engineer Interview" data-i18n-placeholder="E.g. Linux Systems &amp; DevOps Engineer Interview" />
             </div>
 
             <div class="form-row">
               <label for="subtitleInput" data-i18n="Subtitle">Subtitle</label>
-              <textarea id="subtitleInput" placeholder="E.g. Evaluation questionnaire for recruiter or tech lead"></textarea>
+              <textarea id="subtitleInput" placeholder="E.g. Evaluation questionnaire for recruiter or tech lead" data-i18n-placeholder="E.g. Evaluation questionnaire for recruiter or tech lead"></textarea>
             </div>
 
             <details class="editor-scoring">
@@ -227,14 +238,14 @@
   <noscript><p class="noscript">Interview Scorecard needs JavaScript to run. Enable it in your browser and reload the page.</p></noscript>
 
   <!-- Bump this version when deploying the scripts so cached copies are bypassed. -->
-  <script src="./js/core.js?v=20261208-improvements"></script>
-  <script src="./js/i18n.js?v=20261208-improvements"></script>
-  <script src="./js/storage.js?v=20261208-improvements"></script>
-  <script src="./js/charts.js?v=20261208-improvements"></script>
-  <script src="./js/scorecard.js?v=20261208-improvements"></script>
-  <script src="./js/editor.js?v=20261208-improvements"></script>
-  <script src="./js/history.js?v=20261208-improvements"></script>
-  <script src="./js/examples-data.js?v=20261208-improvements"></script>
-  <script src="./js/boot.js?v=20261208-improvements"></script>
+  <script src="./js/core.js?v=20261208-bugfix"></script>
+  <script src="./js/i18n.js?v=20261208-bugfix"></script>
+  <script src="./js/storage.js?v=20261208-bugfix"></script>
+  <script src="./js/charts.js?v=20261208-bugfix"></script>
+  <script src="./js/scorecard.js?v=20261208-bugfix"></script>
+  <script src="./js/editor.js?v=20261208-bugfix"></script>
+  <script src="./js/history.js?v=20261208-bugfix"></script>
+  <script src="./js/examples-data.js?v=20261208-bugfix"></script>
+  <script src="./js/boot.js?v=20261208-bugfix"></script>
 </body>
 </html>

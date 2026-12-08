@@ -201,19 +201,18 @@ function renderGlobalLevelsEditor() {
 
   container.querySelectorAll('[data-global-level-min]').forEach((input) => {
     input.addEventListener('focus', pushEditorHistory);
-    input.addEventListener('input', () => {
-      const index = Number(input.dataset.globalLevelMin);
-      const level = editorState.grading.globalLevels[index];
-      if (!level) return;
-      level.min = input.value;
-      schedulePersistState();
-      setEditorStatus(t('Changes saved.'));
-    });
     input.addEventListener('change', () => {
-      editorState.grading.globalLevels = normalizeLevels(editorState.grading.globalLevels);
+      const index = Number(input.dataset.globalLevelMin);
+      const levels = editorState.grading.globalLevels;
+      if (!levels[index]) return;
+      const min = Math.min(100, Math.max(0, Math.round(Number(input.value))));
+      const refused = input.value === '' || levels.some((level, other) => other !== index && level.min === min);
+      if (!refused) levels[index].min = min;
+      editorState.grading.globalLevels = normalizeLevels(levels);
       persistState();
       renderGlobalLevelsEditor();
       renderPreview();
+      setEditorStatus(refused ? t('Each level needs its own minimum percentage.') : t('Changes saved.'), refused);
     });
   });
 
@@ -261,7 +260,8 @@ function syncEditorMeta() {
   if (!editorState || !titleInput || !subtitleInput) return;
 
   const previousMaxScore = clampMaxScore(editorState.meta.maxScorePerQuestion);
-  const nextMaxScore = clampMaxScore(maxScoreInput ? maxScoreInput.value : previousMaxScore);
+  let nextMaxScore = clampMaxScore(maxScoreInput ? maxScoreInput.value : previousMaxScore);
+  if (nextMaxScore !== previousMaxScore && !confirmScaleChange()) nextMaxScore = previousMaxScore;
   document.querySelectorAll('#gradingLabelsEditor [data-score-label]').forEach((input) => {
     const score = input.dataset.scoreLabel;
     editorState.grading.labels[score] = input.value.trim() || defaultLabelFor(Number(score), previousMaxScore);
@@ -282,6 +282,22 @@ function syncEditorMeta() {
   schedulePreview();
 }
 
+/* Returns false when the interviewer keeps the ratings, and so the old scale.
+   Notes and N/A marks do not depend on the scale and are kept. */
+function confirmScaleChange() {
+  const answers = interviewState?.answers || {};
+  const rated = Object.keys(answers).filter((id) => typeof answers[id]?.score === 'number');
+  if (!rated.length) return true;
+  if (!window.confirm(t('Changing the scale clears {count} recorded rating(s). Notes are kept. Continue?', { count: rated.length }))) {
+    return false;
+  }
+  rated.forEach((id) => {
+    answers[id] = { ...answers[id], score: null };
+  });
+  scheduleSaveInterviewState();
+  return true;
+}
+
 // The destination is an insertion gap in the list before removing the source.
 function moveEditorItem(sectionIndex, questionIndex, targetSection, gap) {
   const sections = editorState.sections;
@@ -299,7 +315,7 @@ function moveEditorItem(sectionIndex, questionIndex, targetSection, gap) {
   renderSectionsEditor();
   renderPreview();
   const dialogId = isSection ? 'sectionDialog-' + destination : 'questionDialog-' + targetSection + '-' + destination;
-  document.querySelector('[data-dialog="' + dialogId + '"]').focus();
+  (document.querySelector('[data-dialog="' + dialogId + '"]') || document.getElementById('editorSearch'))?.focus();
   setEditorStatus(isSection ? t('Section moved.') : t('Question moved.'));
 }
 
@@ -629,6 +645,11 @@ function finalizeEditorIds() {
   return true;
 }
 
+function lostAnswersWarning(questions) {
+  const count = questions.filter((question) => isRecordedAnswer(interviewState?.answers[question.id])).length;
+  return count ? '\n\n' + t('{count} recorded answer(s) will be lost.', { count }) : '';
+}
+
 function bindDynamicEditorEvents() {
   const sectionsList = document.getElementById('sectionsList');
   if (!sectionsList || !editorState) return;
@@ -654,6 +675,7 @@ function bindDynamicEditorEvents() {
     });
 
     input.addEventListener('input', (event) => {
+      if (isIdField) return;
       const field = event.target.dataset.field;
       const sIndex = Number(event.target.dataset.section);
       const qIndex = event.target.dataset.question !== undefined ? Number(event.target.dataset.question) : null;
@@ -663,13 +685,11 @@ function bindDynamicEditorEvents() {
       if (!section) return;
 
       if (field === 'section-title') section.title = value;
-      if (field === 'section-id') section.id = value;
       if (field === 'section-description') section.description = value;
 
       const question = qIndex === null ? null : section.questions[qIndex];
       if (question) {
         if (field === 'question-label') question.label = value;
-        if (field === 'question-id') question.id = value;
         if (field === 'question-text') question.text = value;
         if (field === 'question-answers') {
           question.expectedAnswer = value.split('\n').map((line) => line.trim()).filter(Boolean);
@@ -683,7 +703,14 @@ function bindDynamicEditorEvents() {
 
     if (isIdField) {
       input.addEventListener('change', () => {
+        const section = editorState.sections[Number(input.dataset.section)];
+        const target = input.dataset.question === undefined ? section : section?.questions[Number(input.dataset.question)];
+        if (!target) return;
+        input.dataset.stableId = target.id;
+        target.id = input.value;
         finalizeEditorIds();
+        persistState();
+        renderPreview();
       });
     }
   });
@@ -710,7 +737,7 @@ function bindDynamicEditorEvents() {
         if (!window.confirm(t('Delete "{name}" and its {count} question(s)?', {
           name: section.title || t('Untitled section'),
           count: section.questions.length
-        }))) {
+        }) + lostAnswersWarning(section.questions))) {
           return;
         }
         editorState.sections.splice(sIndex, 1);
@@ -736,7 +763,8 @@ function bindDynamicEditorEvents() {
         section.questions.splice(qIndex + 1, 0, copy);
       }
       if (action === 'delete-question' && section.questions[qIndex]) {
-        if (!window.confirm(t('Delete "{name}"?', { name: section.questions[qIndex].label || t('Untitled question') }))) {
+        if (!window.confirm(t('Delete "{name}"?', { name: section.questions[qIndex].label || t('Untitled question') })
+          + lostAnswersWarning([section.questions[qIndex]]))) {
           return;
         }
         section.questions.splice(qIndex, 1);

@@ -267,6 +267,7 @@ p {
 
 textarea,
 input[type="text"],
+input[type="search"],
 input[type="number"],
 input[type="date"],
 select {
@@ -1149,13 +1150,14 @@ button.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent
 
 .filter-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
 }
 
 .filter-row label { color: var(--muted); font-size: .85rem; }
-.filter-row select { flex: 1 1 auto; }
+.filter-row select { flex: 1 1 12rem; min-width: 0; }
 
 .status-na { color: var(--muted); }
 

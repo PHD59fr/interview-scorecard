@@ -80,6 +80,9 @@ function syncInterviewMetaFromForm() {
   scheduleSaveInterviewState();
   return date !== null;
 }
+/* Survives a rebuild (language, editor round trip); reset with the answers. */
+let questionFilter = 'all';
+
 function buildInterviewUI(config) {
   const app = document.getElementById('app');
   if (!app || !interviewState) return;
@@ -191,6 +194,7 @@ function buildInterviewUI(config) {
         <form method="dialog">
           <h3 id="csvSeparatorTitle">${t('Choose CSV separator')}</h3>
           <p>${t('Which separator should this export use?')}</p>
+          <p class="helper">${t('For Excel: usually the semicolon with French regional settings, the comma with English ones.')}</p>
           <div class="csv-separator-actions">
             <button type="button" data-csv-delimiter=";">${t('Semicolon (;)')}</button>
             <button type="button" data-csv-delimiter=",">${t('Comma (,)')}</button>
@@ -370,7 +374,7 @@ function buildInterviewUI(config) {
     const radarData = {
       labels: radarDomains.map((domain) => domain.domain),
       datasets: [{
-        label: 'Score %',
+        label: t('Score') + ' %',
         data: radarDomains.map((domain) => domain.percent),
         borderColor: colors.accent,
         backgroundColor: withAlpha(colors.accent, 0.18),
@@ -538,7 +542,7 @@ function buildInterviewUI(config) {
       };
     });
 
-    return `<svg class="pdf-radar" viewBox="0 0 360 152" role="img" aria-label="Score percentage by domain">
+    return `<svg class="pdf-radar" viewBox="0 0 360 152" role="img" aria-label="${escapeHtml(t('Score percentage by domain'))}">
       ${[25, 50, 75, 100].map((rate) => `<polygon class="pdf-radar-grid" points="${axes.map((axis) => axis.point(radius * rate / 100).join(',')).join(' ')}"/>`).join('')}
       ${axes.map((axis) => {
         const [x, y] = axis.point(radius);
@@ -911,8 +915,6 @@ function buildInterviewUI(config) {
     printWindow.setTimeout(paginate, 150);
   }
 
-  let questionFilter = 'all';
-
   function applyQuestionFilter() {
     document.querySelectorAll('#app .section-card').forEach((sectionEl) => {
       let visible = 0;
@@ -1030,7 +1032,6 @@ function buildInterviewUI(config) {
       });
     }).join('');
 
-    applyQuestionFilter();
     collectAnswers();
     renderCharts();
   }
@@ -1059,13 +1060,17 @@ function buildInterviewUI(config) {
 
   /* Digits rate the question the user is focused on; text fields keep their
      normal typing behaviour. */
+  let lastOne = { question: null, time: 0 };
   questionnaireEl.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target.matches('textarea, input[type="text"], input[type="date"], select')) return;
     if (!/^\d$/.test(event.key)) return;
     const questionEl = event.target.closest('.question');
     if (!questionEl) return;
-    const score = Number(event.key);
+    let score = Number(event.key);
+    /* "1" then "0" in quick succession rates 10. */
+    if (maxScore === 10 && score === 0 && lastOne.question === questionEl && event.timeStamp - lastOne.time < 800) score = 10;
+    lastOne = { question: score === 1 ? questionEl : null, time: event.timeStamp };
     if (score > maxScore) return;
     const input = questionEl.querySelector('input[type="radio"][value="' + score + '"]');
     if (!input || input.disabled) return;
@@ -1076,6 +1081,7 @@ function buildInterviewUI(config) {
 
   const filterSelect = document.getElementById('questionFilter');
   if (filterSelect) {
+    filterSelect.value = questionFilter;
     filterSelect.addEventListener('change', () => {
       questionFilter = filterSelect.value;
       applyQuestionFilter();
@@ -1162,6 +1168,8 @@ function buildInterviewUI(config) {
   questionnaireEl.addEventListener('themechange', renderCharts);
   refreshInterviewDateField();
   update();
+  /* Not part of update(): a question must not vanish while it is being rated. */
+  applyQuestionFilter();
 
   /* The chart library is fetched once, after the scorecard is interactive, so
      a slow or unreachable CDN can never delay an interview. */

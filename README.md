@@ -62,7 +62,7 @@ The current interview is saved automatically in the browser. The archive keeps n
 | Score overview | See the overall level, ratings breakdown and a radar chart when at least three domains contain questions. |
 | Preferences | Choose a light or dark theme, the interface language, a date format and whether to remember the CSV separator. |
 | N/A answers | Mark a question as not applicable: it is excluded from the score denominator instead of counting as zero. |
-| Filters and shortcuts | Show all, unrated, weak or N/A questions, and press 0-9 to rate the focused question. |
+| Filters and shortcuts | Show all, unrated, weak or N/A questions, and press 0-9 to rate the focused question (type 1 then 0 quickly for 10). |
 | Saved interviews | Open the archive from **Menu** to save a named copy, load a previous interview, or export or delete an archived copy. |
 | Browser persistence | Restore the current questionnaire, answers and preferences in the same browser and origin. |
 
