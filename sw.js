@@ -5,7 +5,7 @@
    matched with ignoreSearch, so the precached files cover both forms. */
 
 const CACHE_PREFIX = 'interview-scorecard-';
-const CACHE_VERSION = CACHE_PREFIX + '2026-12-08-11';
+const CACHE_VERSION = CACHE_PREFIX + '2026-12-08-12';
 const APP_SHELL = [
   './',
   './index.html',

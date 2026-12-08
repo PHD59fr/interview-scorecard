@@ -257,7 +257,7 @@ function normalizeQuestionnaire(input) {
   return {
     meta: {
       title: toText(rawMeta.title).trim() || 'Untitled questionnaire',
-      subtitle: toText(rawMeta.subtitle),
+      subtitle: toText(rawMeta.subtitle).trim(),
       maxScorePerQuestion: maxScore
     },
     grading: {
@@ -337,9 +337,8 @@ function toCsv(result, requestedDelimiter, dateFormat = 'YYYY-MM-DD') {
     ]);
   });
 
-  const body = rows.map((row) => row.map(toCsvCell).join(delimiter)).join('\r\n');
-  /* Excel honours this hint and stops guessing the separator. */
-  return 'sep=' + delimiter + '\r\n' + body;
+  /* No "sep=" hint line: it makes Excel ignore the UTF-8 BOM and garble accents. */
+  return rows.map((row) => row.map(toCsvCell).join(delimiter)).join('\r\n');
 }
 
 /* Colour band for the question card, on thirds of the scale so it stays

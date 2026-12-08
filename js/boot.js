@@ -41,12 +41,13 @@ function showView(view) {
 /* ------------------------------------------------------------------ */
 
 function loadQuestionnaireFromObject(data, filename = '') {
-  if (!canReplaceAnswers(t('Loading a different questionnaire.'))) return false;
+  if (!canReplaceQuestionnaire(t('Loading a different questionnaire.'))) return false;
 
   discardAnswers();
   editorState = normalizeQuestionnaire(data);
   currentQuestionnaireFileName = filename || currentQuestionnaireFileName || '';
   persistState();
+  markQuestionnaireClean();
   buildInterviewUI(editorState);
   interviewDirty = false;
   renderEditor();
@@ -57,7 +58,7 @@ function loadQuestionnaireFromObject(data, filename = '') {
 }
 
 function newQuestionnaire() {
-  if (!canReplaceAnswers(t('Starting a new questionnaire.'))) return;
+  if (!canReplaceQuestionnaire(t('Starting a new questionnaire.'))) return;
 
   discardAnswers();
   editorState = emptyState();
@@ -74,7 +75,9 @@ function newQuestionnaire() {
 function readQuestionnaireFile(file) {
   return file.text()
     .then((text) => {
-      loadQuestionnaireFromObject(JSON.parse(text), file.name || '');
+      const data = JSON.parse(text);
+      if (!Array.isArray(data?.sections)) throw new Error(t('The file is not a questionnaire.'));
+      loadQuestionnaireFromObject(data, file.name || '');
     })
     .catch((error) => {
       setLoadStatus(t('Unable to load: {error}', { error: error.message }), true);
@@ -144,14 +147,21 @@ function safeFilenamePart(value) {
     .replace(/[\\/:*?"<>|]+/g, '-')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^[-.]+|-+$/g, '')
     .slice(0, 60);
 }
 
+/* Candidate_Questionnaire_Date, without the candidate while it is empty. */
+function exportBaseName(questionnaire, interview) {
+  return [
+    safeFilenamePart(interview?.candidate),
+    safeFilenamePart(questionnaire?.meta?.title) || 'interview',
+    safeFilenamePart(interview?.date) || localIsoDate()
+  ].filter(Boolean).join('_');
+}
+
 function interviewExportBaseName() {
-  const candidate = safeFilenamePart(interviewState && interviewState.candidate);
-  const date = safeFilenamePart(interviewState && interviewState.date) || localIsoDate();
-  return 'interview-recap' + (candidate ? '-' + candidate : '') + '-' + date;
+  return exportBaseName(editorState, interviewState);
 }
 
 function exportQuestionnaire() {
@@ -162,6 +172,7 @@ function exportQuestionnaire() {
     finalizeEditorIds();
     const blob = new Blob([JSON.stringify(editorState, null, 2)], { type: 'application/json' });
     triggerDownload(blob, currentQuestionnaireFileName || 'questionnaire.json');
+    markQuestionnaireClean();
     setEditorStatus(t('Questionnaire exported.'));
   } catch (error) {
     setEditorStatus(t('Unable to export: {error}', { error: error.message }), true);
@@ -358,8 +369,8 @@ function setupApp() {
       const app = document.getElementById('app');
       if (app) {
         app.innerHTML = `<div class="card">
-          <h2>${t('Start an interview')}</h2>
-          <p>${t('Choose a questionnaire file above or create one in the editor.')}</p>
+          <h2 data-i18n="Start an interview">${t('Start an interview')}</h2>
+          <p data-i18n="Choose a questionnaire file above or create one in the editor.">${t('Choose a questionnaire file above or create one in the editor.')}</p>
         </div>`;
       }
       renderEditor();
@@ -372,6 +383,7 @@ function setupApp() {
   document.addEventListener('languagechange', () => {
     if (editorView && !editorView.classList.contains('hidden')) {
       renderEditor();
+      if (document.querySelector('#app .questionnaire-heading')) interviewDirty = true;
     } else if (editorState && editorState.sections.length) {
       buildInterviewUI(editorState);
       interviewDirty = false;
@@ -385,7 +397,15 @@ function setupApp() {
 
   interviewState = loadInterviewState();
   const persistedEditorState = loadPersistedState();
+  questionnaireBaseline = readStorage(STORAGE_KEYS.baseline) || '';
   editorState = persistedEditorState || emptyState();
+  /* Data saved before the baseline existed: an untouched example is safe to replace. */
+  if (!questionnaireBaseline && persistedEditorState) {
+    const current = questionnaireFingerprint(editorState);
+    if (Object.values(EXAMPLE_QUESTIONNAIRES).some((example) => questionnaireFingerprint(example) === current)) {
+      markQuestionnaireClean();
+    }
+  }
   resetEditorHistory();
   /* Only build the scorecard on boot when there is a saved questionnaire.
      Otherwise the "Waiting" card stays visible until the user loads or edits. */

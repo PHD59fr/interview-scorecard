@@ -267,6 +267,7 @@ p {
 
 textarea,
 input[type="text"],
+input[type="search"],
 input[type="number"],
 input[type="date"],
 select {
@@ -1149,13 +1150,14 @@ button.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent
 
 .filter-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
 }
 
 .filter-row label { color: var(--muted); font-size: .85rem; }
-.filter-row select { flex: 1 1 auto; }
+.filter-row select { flex: 1 1 12rem; min-width: 0; }
 
 .status-na { color: var(--muted); }
 
@@ -1170,6 +1172,14 @@ button.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent
 .editor-warnings h4 { margin: 0 0 6px; font-size: .9rem; }
 .editor-warnings ul { margin: 0; padding-inline-start: 18px; }
 .editor-warnings li { margin: 2px 0; font-size: .88rem; }
+
+.filter-empty {
+  padding: 28px 14px;
+  color: var(--muted);
+  text-align: center;
+  border: 1px dashed currentColor;
+  border-radius: 12px;
+}
 
 .search-empty {
   padding: 14px;

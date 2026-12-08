@@ -119,8 +119,8 @@ function normalizeImportedInterview(raw) {
 
 function exportInterviewData(payload) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const title = safeFilenamePart(editorState?.meta?.title) || 'interview';
-  triggerDownload(blob, title + '-' + localIsoDate() + '.json');
+  /* The suffix keeps a backup apart from the JSON summary of the same interview. */
+  triggerDownload(blob, exportBaseName(payload.questionnaire, payload.interview) + '_backup.json');
 }
 
 function currentInterviewPayload() {
@@ -146,6 +146,7 @@ function applyImportedPayload(payload) {
   currentQuestionnaireFileName = toText(payload.filename);
   interviewState = normalizeImportedInterview(payload.interview);
   persistState();
+  markQuestionnaireClean();
   saveInterviewState();
   buildInterviewUI(editorState);
   interviewDirty = false;
@@ -204,6 +205,17 @@ async function renderHistoryList() {
   }));
 }
 
+/* Resolves with "replace", "keep", or anything else to give up (Escape). */
+function askAboutExisting(name) {
+  const dialog = document.getElementById('replaceHistoryDialog');
+  document.getElementById('replaceHistoryMessage').textContent = t('“{name}” is already saved.', { name });
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+  });
+}
+
 function setupHistoryDialog() {
   const openBtn = document.getElementById('openHistoryBtn');
   const dialog = document.getElementById('historyDialog');
@@ -240,7 +252,16 @@ function setupHistoryDialog() {
         interview: interviewState
       };
       try {
+        const existing = (await listHistorySnapshots()).find((entry) => entry.name === snapshot.name
+          && entry.interview?.candidate === snapshot.interview.candidate
+          && entry.interview?.date === snapshot.interview.date);
+        if (existing) {
+          const choice = await askAboutExisting(existing.name);
+          if (choice === 'replace') snapshot.id = existing.id;
+          else if (choice !== 'keep') return;
+        }
         await putHistorySnapshot(snapshot);
+        markQuestionnaireClean();
         setHistoryStatus(t('Interview saved.'));
         await renderHistoryList();
       } catch (error) {
@@ -254,6 +275,7 @@ function setupHistoryDialog() {
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
       exportInterviewData(currentInterviewPayload());
+      markQuestionnaireClean();
       setHistoryStatus(t('Data exported.'));
     });
   }
@@ -265,7 +287,7 @@ function setupHistoryDialog() {
       if (!file) return;
       try {
         const payload = JSON.parse(await file.text());
-        if (!canReplaceAnswers(t('Loading a different questionnaire.'))) return;
+        if (!canReplaceQuestionnaire(t('Loading a different questionnaire.'))) return;
         applyImportedPayload(payload);
         setHistoryStatus(t('Data imported.'));
       } catch (error) {
@@ -289,6 +311,7 @@ function setupHistoryDialog() {
 
       if (loadButton) {
         if (!window.confirm(t('Load “{name}”? Recorded answers in the current interview will be replaced.', { name: snapshot.name }))) return;
+        if (!canDiscardQuestionnaireEdits()) return;
         try {
           applyImportedPayload({ questionnaire: snapshot.questionnaire, interview: snapshot.interview, filename: snapshot.filename });
           setHistoryStatus(t('Interview loaded.'));

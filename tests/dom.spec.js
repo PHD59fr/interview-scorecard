@@ -331,3 +331,256 @@ test('the CSV export remembers the chosen separator', async ({ page }) => {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
 });
+
+async function openEditor(page) {
+  await chooseMenuAction(page, '#openEditorBtn');
+  await page.locator('.editor-scoring summary').click();
+}
+
+test('closing an idle tab keeps the notes saved by another tab', async ({ page, context }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await expect(page.locator('#saveStatus')).toHaveText('Saved');
+  const other = await context.newPage();
+  await other.goto(appUrl);
+  await expect(other.locator('#saveStatus')).toHaveText('Saved');
+  await page.locator('#app textarea').first().fill('typed in the first tab');
+  await expect(page.locator('#saveStatus')).toHaveText('Saved');
+  await other.close({ runBeforeUnload: true });
+  await expect.poll(() => other.isClosed()).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('app.interview.answers'))).toContain('typed in the first tab');
+});
+
+test('a JSON file without sections cannot replace the questionnaire', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await page.setInputFiles('#configFileInput', {
+    name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}')
+  });
+  await expect(page.locator('#loadStatus')).toContainText('not a questionnaire');
+  await expect(page.locator('.questionnaire-title')).toHaveText('Software QA Interview');
+});
+
+test('unexported questionnaire edits are not replaced without confirmation', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await openEditor(page);
+  await page.fill('#titleInput', 'Hand written');
+  await page.reload();
+  await chooseMenuAction(page, '#openEditorBtn');
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.click('#newQuestionnaireBtn');
+  await expect(page.locator('#titleInput')).toHaveValue('Hand written');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.click('#newQuestionnaireBtn');
+  await expect(page.locator('#titleInput')).toHaveValue('New questionnaire');
+});
+
+test('changing the scale asks before clearing ratings and keeps notes', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  const question = page.locator('#app .question').first();
+  await question.locator('input[type="radio"][value="3"]').check();
+  await question.locator('textarea').fill('kept note');
+  await openEditor(page);
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.fill('#maxScoreInput', '2');
+  await page.locator('#maxScoreInput').blur();
+  await expect(page.locator('#maxScoreInput')).toHaveValue('3');
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.fill('#maxScoreInput', '5');
+  await page.locator('#maxScoreInput').blur();
+  await chooseMenuAction(page, '#backToInterviewBtn');
+  await expect(page.locator('#totalScore')).toHaveText('0 / 30');
+  await expect(page.locator('#app textarea').first()).toHaveValue('kept note');
+});
+
+test('a duplicate level threshold is refused instead of dropping a level', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await openEditor(page);
+  const inputs = page.locator('[data-global-level-min]');
+  const count = await inputs.count();
+  const first = await inputs.first().inputValue();
+  await inputs.first().fill(await inputs.nth(1).inputValue());
+  await inputs.first().blur();
+  await expect(inputs).toHaveCount(count);
+  await expect(inputs.first()).toHaveValue(first);
+  await expect(page.locator('#editorStatus')).toContainText('own minimum percentage');
+});
+
+test('a language change made in the editor reaches the scorecard', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await chooseMenuAction(page, '#openEditorBtn');
+  await chooseMenuAction(page, '#openPreferencesBtn');
+  await page.selectOption('#languagePreference', 'fr');
+  await page.locator('#preferencesDialog button[type="submit"]').click();
+  await chooseMenuAction(page, '#backToInterviewBtn');
+  await expect(page.locator('#exportResultBtn')).not.toHaveText('Export CSV summary');
+});
+
+test('moving a question out of the search results does not throw', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setInputFiles('#configFileInput', example);
+  await chooseMenuAction(page, '#openEditorBtn');
+  await page.evaluate(() => {
+    editorSearchTerm = editorState.sections[0].title;
+    renderSectionsEditor();
+    moveEditorItem(0, 0, 1, 0);
+  });
+  await expect(page.locator('#editorStatus')).toHaveText('Question moved.');
+  expect(errors).toEqual([]);
+});
+
+test('deleting a rated question warns that its answer will be lost', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await page.locator('#app .question').first().locator('input[type="radio"][value="3"]').check();
+  await chooseMenuAction(page, '#openEditorBtn');
+  await page.locator('[data-dialog="questionDialog-0-0"]').click();
+  let message = '';
+  page.once('dialog', (dialog) => { message = dialog.message(); dialog.dismiss(); });
+  await page.locator('#questionDialog-0-0 [data-action="delete-question"]').click();
+  expect(message).toContain('1 recorded answer(s) will be lost.');
+});
+
+test('an archived interview is exported under its own title', async ({ page }) => {
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => exportInterviewData({ questionnaire: { meta: { title: 'Archived role' } } }));
+  expect((await downloadPromise).suggestedFilename()).toMatch(/^Archived-role_\d{4}-\d{2}-\d{2}_backup\.json$/);
+});
+
+test('typing 1 then 0 rates ten', async ({ page }) => {
+  const questionnaire = JSON.parse(fs.readFileSync(example, 'utf8'));
+  questionnaire.meta.maxScorePerQuestion = 10;
+  await page.setInputFiles('#configFileInput', {
+    name: 'ten.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(questionnaire))
+  });
+  const question = page.locator('#app .question').first();
+  await question.locator('[data-na]').focus();
+  await page.keyboard.press('1');
+  await page.keyboard.press('0');
+  await expect(question.locator('input[type="radio"][value="10"]')).toBeChecked();
+});
+
+test('French covers the editor hints and the card shown after clearing data', async ({ page }) => {
+  page.once('dialog', (dialog) => dialog.accept());
+  await chooseMenuAction(page, '#openPreferencesBtn');
+  await page.click('#clearDataBtn');
+  await page.selectOption('#languagePreference', 'fr');
+  await expect(page.locator('#app h2')).not.toHaveText('Start an interview');
+  await expect(page.locator('#titleInput')).toHaveAttribute('placeholder', /^Ex\. :/);
+  await expect(page.locator('#undoBtn')).not.toHaveAttribute('aria-label', 'Undo');
+});
+
+test('summary exports are named after the candidate, questionnaire and date', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await page.fill('#candidateInput', 'Alex Martin');
+  await page.fill('#interviewDatePicker', '2026-03-04');
+  const jsonPromise = page.waitForEvent('download');
+  await page.click('#exportJsonBtn');
+  expect((await jsonPromise).suggestedFilename()).toBe('Alex-Martin_Software-QA-Interview_2026-03-04.json');
+  await page.click('#exportResultBtn');
+  const csvPromise = page.waitForEvent('download');
+  await page.click('[data-csv-delimiter=";"]');
+  expect((await csvPromise).suggestedFilename()).toBe('Alex-Martin_Software-QA-Interview_2026-03-04.csv');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#exportPdfBtn')]);
+  await expect(popup).toHaveTitle('Alex-Martin_Software-QA-Interview_2026-03-04');
+});
+
+test('a question stays visible while rated under a filter, which survives a language change', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await page.selectOption('#questionFilter', 'unrated');
+  const question = page.locator('#app .question').first();
+  await question.locator('input[type="radio"]').first().check();
+  await expect(question).toBeVisible();
+  await chooseMenuAction(page, '#openPreferencesBtn');
+  await page.selectOption('#languagePreference', 'fr');
+  await expect(page.locator('#questionFilter')).toHaveValue('unrated');
+  await expect(question).toBeHidden();
+});
+
+test('reloading during an identifier edit keeps the recorded answer', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await page.locator('#app .question input[type="radio"]').first().check();
+  await chooseMenuAction(page, '#openEditorBtn');
+  await page.locator('[data-dialog="questionDialog-0-0"]').click();
+  const before = await page.inputValue('#questionId-0-0');
+  await page.fill('#questionId-0-0', 'renamed');
+  await page.reload();
+  expect(await page.evaluate(() => Object.keys(interviewState.answers))).toEqual([before]);
+});
+
+test('typed names are not cleared without confirmation', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await page.fill('#candidateInput', 'Alex');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.setInputFiles('#configFileInput', example);
+  await expect(page.locator('#candidateInput')).toHaveValue('Alex');
+});
+
+test('saving the same interview again can replace the archived entry', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await chooseMenuAction(page, '#openHistoryBtn');
+  await page.click('#saveHistoryBtn');
+  await expect(page.locator('.history-entry')).toHaveCount(1);
+  const prompt = page.locator('#replaceHistoryDialog');
+  for (const [answer, count] of [['replace', 1], ['Escape', 1], ['cancel', 1], ['keep', 2]]) {
+    await page.click('#saveHistoryBtn');
+    await expect(prompt).toBeVisible();
+    if (answer === 'Escape') await page.keyboard.press('Escape');
+    else await prompt.locator('button[value="' + answer + '"]').click();
+    await expect(page.locator('#saveHistoryBtn')).toBeEnabled();
+    await expect(page.locator('.history-entry')).toHaveCount(count);
+  }
+});
+
+test('archiving an edited questionnaire counts as saving it', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  await chooseMenuAction(page, '#openEditorBtn');
+  await page.fill('#titleInput', 'Edited');
+  await chooseMenuAction(page, '#openHistoryBtn');
+  await page.click('#saveHistoryBtn');
+  await expect(page.locator('.history-entry')).toHaveCount(1);
+  expect(await page.evaluate(() => hasUnexportedChanges())).toBe(false);
+});
+
+test('after an upgrade an untouched example is not reported as unexported', async ({ page }) => {
+  await page.evaluate(() => {
+    loadQuestionnaireFromObject(EXAMPLE_QUESTIONNAIRES['accountant.en.json']);
+    localStorage.removeItem('app.interview.baseline');
+  });
+  await page.reload();
+  expect(await page.evaluate(() => hasUnexportedChanges())).toBe(false);
+});
+
+test('an emptied answer is not announced as lost', async ({ page }) => {
+  await page.setInputFiles('#configFileInput', example);
+  const warning = await page.evaluate(() => {
+    const question = editorState.sections[0].questions[0];
+    interviewState.answers[question.id] = { score: null, notes: '', na: false };
+    return lostAnswersWarning([question]);
+  });
+  expect(warning).toBe('');
+});
+
+test('a data backup counts as an export, and a padded subtitle is not an edit', async ({ page }) => {
+  const questionnaire = JSON.parse(fs.readFileSync(example, 'utf8'));
+  questionnaire.meta.subtitle += ' \n';
+  await page.setInputFiles('#configFileInput', {
+    name: 'padded.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(questionnaire))
+  });
+  await chooseMenuAction(page, '#openEditorBtn');
+  await chooseMenuAction(page, '#backToInterviewBtn');
+  expect(await page.evaluate(() => hasUnexportedChanges())).toBe(false);
+
+  await chooseMenuAction(page, '#openEditorBtn');
+  await page.fill('#titleInput', 'Edited');
+  await chooseMenuAction(page, '#openHistoryBtn');
+  await page.click('#exportStateBtn');
+  expect(await page.evaluate(() => hasUnexportedChanges())).toBe(false);
+});
+
+test('export names never start with a dot', async ({ page }) => {
+  expect(await page.evaluate(() => exportBaseName({ meta: { title: '.NET Developer' } }, { date: '2026-03-04' })))
+    .toBe('NET-Developer_2026-03-04');
+});

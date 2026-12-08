@@ -300,7 +300,7 @@ test('toCsvCell quotes cells and neutralises spreadsheet formulas', () => {
   assert.equal(toCsvCell('+1'), '"+1"');
 });
 
-test('toCsv emits a delimiter hint, CRLF rows and the recap', () => {
+test('toCsv emits CRLF rows and the recap without a sep= line', () => {
   const result = {
     meta: {
       title: 'Title',
@@ -324,14 +324,14 @@ test('toCsv emits a delimiter hint, CRLF rows and the recap', () => {
   };
 
   const csv = toCsv(result, ',');
-  assert.ok(csv.startsWith('sep=,\r\n'));
+  assert.ok(csv.startsWith('"Title","Title"\r\n'));
   assert.ok(csv.includes('"Title","Title"'));
   assert.ok(csv.includes('"Overall rate","50%"'));
   assert.ok(csv.includes('"Question","Text","Domain","Correct","2","\'=1+1"'));
   assert.ok(csv.includes('\r\n'));
   assert.ok(!csv.includes('\n\n'));
 
-  assert.ok(toCsv(result, ';').startsWith('sep=;\r\n'));
+  assert.ok(toCsv(result, ';').startsWith('"Title";"Title"\r\n'));
   assert.ok(csv.includes('"Interview date","2026-01-02"'));
   const dayFirst = toCsv(result, ',', 'DD-MM-YYYY');
   assert.ok(dayFirst.includes('"Interview date","02-01-2026"'));

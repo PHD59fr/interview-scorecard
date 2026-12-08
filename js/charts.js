@@ -20,6 +20,8 @@ function ensureChartLibrary() {
     const script = document.createElement('script');
     script.src = CHART_CDN_URL;
     script.async = true;
+    /* A CORS response can be cached by the service worker; an opaque one cannot. */
+    script.crossOrigin = 'anonymous';
     script.onload = () => resolve(window.Chart);
     script.onerror = () => reject(new Error('Chart library could not be loaded'));
     document.head.appendChild(script);

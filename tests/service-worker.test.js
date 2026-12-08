@@ -5,6 +5,8 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 test('activation removes only obsolete application caches', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  const current = 'interview-scorecard-' + source.match(/CACHE_PREFIX \+ '([^']+)'/)[1];
   const handlers = {};
   const deleted = [];
   const context = {
@@ -13,11 +15,11 @@ test('activation removes only obsolete application caches', async () => {
       clients: { claim: async () => {} }
     },
     caches: {
-      keys: async () => ['other-app', 'interview-scorecard-old', 'interview-scorecard-2026-12-08-11'],
+      keys: async () => ['other-app', 'interview-scorecard-old', current],
       delete: async (key) => { deleted.push(key); }
     }
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), context);
+  vm.runInNewContext(source, context);
   let activation;
   handlers.activate({ waitUntil: (promise) => { activation = promise; } });
   await activation;

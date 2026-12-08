@@ -29,6 +29,10 @@ python3 -m http.server 8000
 
 Then open [http://localhost:8000](http://localhost:8000). Any other static HTTP server can also be used.
 
+The project is automatically deployed to GitHub Pages: <https://phd59fr.github.io/interview-scorecard/>
+
+> 🔒 **Privacy: your data stays on your device.** The hosted version is provided for testing and demonstration. Everything you enter (questionnaires, candidate names, answers, notes, scores) is stored **only in your own browser** and in the JSON/CSV/PDF files you export yourself. There is **no database, no server-side storage and no logging**: the site is static, nothing is sent to or collected by any server.
+
 ---
 
 ## ✨ Key Concept - Reusable Questionnaires, Local Interviews
@@ -62,7 +66,7 @@ The current interview is saved automatically in the browser. The archive keeps n
 | Score overview | See the overall level, ratings breakdown and a radar chart when at least three domains contain questions. |
 | Preferences | Choose a light or dark theme, the interface language, a date format and whether to remember the CSV separator. |
 | N/A answers | Mark a question as not applicable: it is excluded from the score denominator instead of counting as zero. |
-| Filters and shortcuts | Show all, unrated, weak or N/A questions, and press 0-9 to rate the focused question. |
+| Filters and shortcuts | Show all, unrated, weak or N/A questions, and press 0-9 to rate the focused question (type 1 then 0 quickly for 10). |
 | Saved interviews | Open the archive from **Menu** to save a named copy, load a previous interview, or export or delete an archived copy. |
 | Browser persistence | Restore the current questionnaire, answers and preferences in the same browser and origin. |
 
@@ -156,6 +160,8 @@ The editor can generate this format. See the [examples directory](examples/) for
 
 ## 🔐 Storage and Offline Use
 
+**Your data exists only in your browser and in the files you export.** The application has no backend, no database and no logs: GitHub Pages only serves static files, and no interview data is ever transmitted. Clearing your browser data erases it, so export a JSON backup to keep it.
+
 The current questionnaire, answers, interview details and preferences are saved in `localStorage` for the current browser and origin. Named archives use IndexedDB. **Menu → Settings → Clear local data** resets the current interview and preferences. Named archives can be removed individually in **Saved interviews**. Export a JSON backup before clearing site data through the browser.
 
 The interactive web charts use Chart.js 4.5.1, loaded on demand from jsDelivr. Scoring, notes, summaries and exports remain available if it cannot be loaded; report charts work offline. For a fully local setup, provide a local Chart.js file and update `CHART_CDN_URL` in `js/charts.js`.
@@ -186,7 +192,7 @@ The unit tests run in GitHub Actions on Node.js 20, 22 and 24. The browser tests
 
 ### GitHub Pages
 
-Before the first deployment, open the repository's [Pages settings](https://github.com/PHD59fr/interview-scorecard/settings/pages). Under **Build and deployment**, set **Source** to **GitHub Actions**. Then run **deploy-pages** from the **Actions** tab or push to `master`. If `actions/configure-pages` returns **Get Pages site failed (404)**, check that Pages is enabled and that this source is selected.
+Before the first deployment, open the repository's [Pages settings](https://github.com/PHD59fr/interview-scorecard/settings/pages). Under **Build and deployment**, set **Source** to **GitHub Actions**. Then run **deploy-pages** from the **Actions** tab or push to `master`. Deployment is automatic, but only triggered when a published site file changes (`index.html`, styles, `js/`, `examples/`, `icons/`, `manifest.webmanifest`, `sw.js`) or the workflow itself; changes to the README, tests or other files do not redeploy. If `actions/configure-pages` returns **Get Pages site failed (404)**, check that Pages is enabled and that this source is selected.
 
 | Path | Purpose |
 | --- | --- |
